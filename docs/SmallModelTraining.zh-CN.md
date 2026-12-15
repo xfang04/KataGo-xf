@@ -85,6 +85,37 @@ conv5 为新增归因对照，只验证了实例化和参数量，未做导出�
 | `b2b5c384h6nbttflrs` | 2 个 NBT2 | 5 个 NBT2，每块 2 层 |
 | `b4b4c384h6nbttflrs` | 4 个 NBT2 | 4 个 NBT2，每块 2 层 |
 
+### 5070 Ti 上的引擎选择与编译
+
+之前用过的两个推理后端已确认为 CUDA + cuDNN 和 TensorRT。**先保留原有 Release 供回归对照，正式选型用同一份源码分别构建两个后端。** 本机自用只需生成可执行文件并配置运行库，无需制作发行包。
+
+截至 2026-12-15，[官方 v1.18.2](https://github.com/lightvector/KataGo/releases/tag/v1.18.2) 对应 `fd0723fd`。本计划的上游代码基线 `3bb29ccc` 在此之后有 147 个提交（`git rev-list --count fd0723fd..3bb29ccc`，不含 fork 文档提交）。两者都可能显示 v1.18.2，核对时以 Git revision 为准。只更新 Python 或拉取源码不会更新此前下载的引擎。
+
+| 工作 | 是否需要重新编译 |
+|---|---|
+| PyTorch 训练、训练调优、用已有算子组合新架构并导出权重 | 不需要编译 C++。使用对应版本的 Python 源码和依赖，先验证目标引擎能加载导出格式 |
+| 用旧 Release 快速跑通流程 | 可直接使用现有引擎，结果单列，记录实际版本 |
+| 测当前代码的 benchmark、selfplay、match、gatekeeper | 两个后端各构建一次。同一后端的多个子命令共用一个可执行文件，切换兼容模型无需重编 |
+
+Release 之后值得实测的改动包括 CUDA Graphs 和 FP16 Attention（`dae514b1`）、大 batch 预热（`932fd6f6`）、NN 缓存（`0dc9b4d8`）及 selfplay 切回旧模型时的崩溃修复（`d9b74f23`）。不要用旧版 TensorRT 对新版 CUDA 的结果判断后端优劣。
+
+**构建前**，按 [Compiling.md](../Compiling.md) 核对编译器、CMake、zlib、libzip、NVIDIA 驱动和兼容的 CUDA Toolkit。CUDA 构建需要 cuDNN，Transformer 优先用 9.8 或更新版本。TensorRT 构建需要 TensorRT 10 或更新版本。两者都需要相应的开发头文件和库。Windows 使用 Visual Studio 的 C++ 工具链。
+
+在仓库根目录运行以下命令。两个目录分别保存各自的 CMake 缓存。若依赖未被自动发现，按 [CMake 配置](../cpp/CMakeLists.txt) 在对应配置命令中补充 `-DCUDNN_ROOT_DIR=<安装目录>` 或 `-DTENSORRT_ROOT_DIR=<安装目录>`。
+
+```sh
+git rev-parse HEAD
+git status --short
+cmake -S cpp -B build/cuda -DUSE_BACKEND=CUDA -DCMAKE_BUILD_TYPE=Release
+cmake --build build/cuda --config Release --target katago --parallel
+cmake -S cpp -B build/tensorrt -DUSE_BACKEND=TENSORRT -DCMAKE_BUILD_TYPE=Release
+cmake --build build/tensorrt --config Release --target katago --parallel
+```
+
+**核验**时用实际构建路径，避免误用 PATH 里的旧引擎。Linux 单配置构建通常运行 `./build/cuda/katago version` 和 `./build/tensorrt/katago version`。Windows Visual Studio 多配置构建通常运行 `.\build\cuda\Release\katago.exe version` 和 `.\build\tensorrt\Release\katago.exe version`。
+
+保存两份输出，检查 Git revision 一致且对应实际检出的提交，后端分别为 `Using CUDA backend` 和 `Using TensorRT backend`。文档分支的 HEAD 可以比上游基线更新。先用同一份 TF 或混合模型在两端各跑一次短 benchmark，确认 GPU 初始化和模型加载成功，再跑全量矩阵。以上为构建方案，尚未在 5070 Ti 机器上验证。
+
 ### 交给 5070 Ti 机器上 Codex 的复现步骤
 
 不依赖备份、测试包或额外脚本。从仓库根目录开始，记录 Git SHA、GPU、驱动与两个引擎的 `katago version`，确认分别显示 CUDA 和 TensorRT。优先选同一源码版本。先做速度测试，不启动正式训练。
@@ -133,7 +164,7 @@ A/B 使用原训练器。C/D 需要独立蒸馏实现，先固定同一教师，
 
 ## GPU 预算与实战评测
 
-之前 CUDA 之外的后端很可能是 **TensorRT**，待旧日志确认。[v1.18.2 发布页](https://github.com/lightvector/KataGo/releases/tag/v1.18.2) 对 Transformer 建议使用较新的 CUDA + cuDNN（至少 9.8），也列出 TensorRT。它们用于 C++ 推理，PyTorch 训练另测。
+CUDA + cuDNN 与 TensorRT 的比较针对 C++ 推理。PyTorch 训练吞吐单独测量。
 
 - 先用同一模型、19 路、相同 visits 与并发对比 CUDA + cuDNN 和 TensorRT，再分别调整并发与 batch。分开计首次建引擎、切换模型和稳态时间。记录实际平均 batch、NN eval/s、CPU 占用、显存、局/小时、有效训练行/小时。再跑完整 500 局验证。
 - 训练先用 [benchmark_fresh_model.py](../python/benchmark_fresh_model.py) 的 `-mode trainloop` 测算力，再测真实 NPZ 的 samples/s、等待解压与 bucket 的时间。选定架构后用 [tune_training_perf.py](../python/tune_training_perf.py) 按实际 batch、精度和优化器调优。
