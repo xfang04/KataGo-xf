@@ -28,6 +28,8 @@ if command -v python3 >/dev/null 2>&1; then
 else
   PYTHON=python
 fi
+VENV_PY="${KATAGO_VENV_PY:-/home/xfang/KataGo/python/.venv/bin/python}"
+[ -x "$VENV_PY" ] && PYTHON="$VENV_PY"
 
 mkdir -p "$BASEDIR"/torchmodels_toexport
 mkdir -p "$BASEDIR"/torchmodels_toexport_extra

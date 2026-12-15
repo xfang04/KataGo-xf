@@ -1,6 +1,12 @@
 #!/bin/bash -eu
 set -o pipefail
 {
+# TensorRT 版 katago（官方 v1.17.1 trt10.16.1 构建，支持 Blackwell sm_120）
+# 二进制: ~/katago/usr/bin/katago；依赖: pip cudnn9/cublas12 (~/tensorrt/nvidia-libs) + TRT lib + libprotobuf
+KATAGO_TRT_BIN="${KATAGO_TRT_BIN:-/home/xfang/katago/usr/bin/katago}"
+KATAGO_TRT_LIBS="$(find /home/xfang/tensorrt/nvidia-libs/nvidia -type d -name lib | paste -sd:):/home/xfang/tensorrt/TensorRT-10.16.1.11/lib:/home/xfang/katago/usr/lib"
+export LD_LIBRARY_PATH="$KATAGO_TRT_LIBS:/usr/lib/wsl/lib:${LD_LIBRARY_PATH:-}"
+cd "$(dirname "$0")/../.."  # 确保在 git repo 根目录
 
 # Runs the entire self-play process synchronously in a loop, training a single size of neural net appropriately.
 # Assumes you have the cpp directory compiled and the katago executable is there.
@@ -54,16 +60,16 @@ mkdir -p "$BASEDIR"/gatekeepersgf
 # you have strong hardware or are later into a run you may want to reduce the overhead by scaling
 # these numbers up and doing more games and training per cycle, exporting models less frequently, etc.
 
-NUM_GAMES_PER_CYCLE=500 # Every cycle, play this many games
+NUM_GAMES_PER_CYCLE=1000 # Every cycle, play this many games
 NUM_THREADS_FOR_SHUFFLING=8
 NUM_TRAIN_SAMPLES_PER_EPOCH=100000  # Training will proceed in chunks of this many rows, subject to MAX_TRAIN_PER_DATA.
 MAX_TRAIN_PER_DATA=8 # On average, train only this many times on each data row. Larger numbers may cause overfitting.
 NUM_TRAIN_SAMPLES_PER_SWA=80000  # Stochastic weight averaging frequency.
 BATCHSIZE=128 # For lower-end GPUs 64 or smaller may be needed to avoid running out of GPU memory.
 SHUFFLE_MINROWS=100000 # Require this many rows at the very start before beginning training.
-MAX_TRAIN_SAMPLES_PER_CYCLE=500000  # Each cycle will do at most this many training steps.
+MAX_TRAIN_SAMPLES_PER_CYCLE=500000  # Each cycle will do at most this many training samples.
 TAPER_WINDOW_SCALE=50000 # Parameter setting the scale at which the shuffler will make the training window grow sublinearly.
-SHUFFLE_KEEPROWS=600000 # Needs to be larger than MAX_TRAIN_SAMPLES_PER_CYCLE, so the shuffler samples enough rows each cycle for the training to use.
+SHUFFLE_KEEPROWS=600000 # Must exceed MAX_TRAIN_SAMPLES_PER_CYCLE so each cycle has enough shuffled rows.
 
 # Paths to the selfplay and gatekeeper configs that contain board sizes, rules, search parameters, etc.
 # See cpp/configs/training/README.md for some notes on other selfplay configs.
@@ -78,9 +84,10 @@ mkdir -p "$DATED_ARCHIVE"/bin
 cp "$GITROOTDIR"/python/*.py "$GITROOTDIR"/python/selfplay/*.py "$GITROOTDIR"/python/selfplay/*.sh "$DATED_ARCHIVE"
 cp -r "$GITROOTDIR"/python/katago "$DATED_ARCHIVE"
 cp -r "$GITROOTDIR"/python/muon "$DATED_ARCHIVE"
-cp "$GITROOTDIR"/cpp/katago "$DATED_ARCHIVE"/bin
+cp "$KATAGO_TRT_BIN" "$DATED_ARCHIVE"/bin
 cp "$SELFPLAY_CONFIG" "$DATED_ARCHIVE"/selfplay.cfg
 cp "$GATING_CONFIG" "$DATED_ARCHIVE"/gatekeeper.cfg
+chmod +x "$DATED_ARCHIVE"/*.sh
 git show --no-patch --no-color > "$DATED_ARCHIVE"/version.txt
 git diff --no-color > "$DATED_ARCHIVE"/diff.txt
 git diff --staged --no-color > "$DATED_ARCHIVE"/diffstaged.txt
@@ -88,32 +95,71 @@ git diff --staged --no-color > "$DATED_ARCHIVE"/diffstaged.txt
 # Also run the code out of the archive, so that we don't unexpectedly crash or change behavior if the local repo changes.
 cd "$DATED_ARCHIVE"
 
-# Begin cycling forever, running each step in order.
+# STOP 标志: touch $BASEDIR/STOP 后，跑完整个 cycle 再优雅退出（不损失进度）
+stop_requested() {
+    if [ -f "$BASEDIR"/STOP ]; then
+        echo "STOP flag detected at $BASEDIR/STOP, current cycle finished, exiting gracefully"
+        rm -f "$BASEDIR"/STOP
+        exit 0
+    fi
+}
+
+while true; do
+
+# Run one cycle: [Gatekeeper(if has model)] -> Selfplay -> Shuffle -> Train -> Export -> Gatekeeper -> Copy
 set -x
-while true
-do
-    echo "Gatekeeper"
-    time ./bin/katago gatekeeper -rejected-models-dir "$BASEDIR"/rejectedmodels -accepted-models-dir "$BASEDIR"/models/ -sgf-output-dir "$BASEDIR"/gatekeepersgf/ -test-models-dir "$BASEDIR"/modelstobetested/ -config "$DATED_ARCHIVE"/gatekeeper.cfg -quit-if-no-nets-to-test | tee -a "$BASEDIR"/gatekeepersgf/stdout.txt
 
-    echo "Selfplay"
-    time ./bin/katago selfplay -max-games-total "$NUM_GAMES_PER_CYCLE" -output-dir "$BASEDIR"/selfplay -models-dir "$BASEDIR"/models -config "$DATED_ARCHIVE"/selfplay.cfg | tee -a "$BASEDIR"/selfplay/stdout.txt
+# 如果 modelstobetested 里已有待测模型，先测试（处理上一轮的遗留模型）
+if ls "$BASEDIR"/modelstobetested/*/model.bin.gz >/dev/null 2>&1; then
+    echo "Gatekeeper (initial: found model to test)"
+    time ./bin/katago gatekeeper -rejected-models-dir "$BASEDIR"/rejectedmodels -accepted-models-dir "$BASEDIR"/models/ -sgf-output-dir "$BASEDIR"/gatekeepersgf/ -test-models-dir "$BASEDIR"/modelstobetested/ -config "$DATED_ARCHIVE"/gatekeeper.cfg -required-candidate-win-prop 0.55 -quit-if-no-nets-to-test | tee -a "$BASEDIR"/gatekeepersgf/stdout.txt
+else
+    echo "Gatekeeper (initial: no model to test, skipping)"
+fi
 
-    echo "Shuffle"
-    (
-        # Skip validate since peeling off 5% of data is actually a bit too chunky and discrete when running at a small scale, and validation data
-        # doesn't actually add much to debugging a fast-changing RL training.
-        time SKIP_VALIDATE=1 ./shuffle.sh "$BASEDIR" "$SCRATCHDIR" "$NUM_THREADS_FOR_SHUFFLING" -min-rows "$SHUFFLE_MINROWS" -keep-target-rows "$SHUFFLE_KEEPROWS" -taper-window-scale "$TAPER_WINDOW_SCALE" | tee -a "$BASEDIR"/logs/outshuffle.txt
-    )
+echo "Selfplay"
+time ./bin/katago selfplay -max-games-total "$NUM_GAMES_PER_CYCLE" -output-dir "$BASEDIR"/selfplay -models-dir "$BASEDIR"/models -config "$DATED_ARCHIVE"/selfplay.cfg | tee -a "$BASEDIR"/selfplay/stdout.txt
 
-    echo "Train"
-    time ./train.sh "$BASEDIR" "$TRAININGNAME" "$MODELKIND" "$BATCHSIZE" main -samples-per-epoch "$NUM_TRAIN_SAMPLES_PER_EPOCH" -swa-period-samples "$NUM_TRAIN_SAMPLES_PER_SWA" -quit-if-no-data -stop-when-train-bucket-limited -no-repeat-files -max-train-bucket-per-new-data "$MAX_TRAIN_PER_DATA" -max-train-bucket-size "$MAX_TRAIN_SAMPLES_PER_CYCLE"
+echo "Shuffle"
+(
+    # Skip validate since peeling off 5% of data is actually a bit too chunky and discrete when running at a small scale, and validation data
+    # doesn't actually add much to debugging a fast-changing RL training.
+    time SKIP_VALIDATE=1 ./shuffle.sh "$BASEDIR" "$SCRATCHDIR" "$NUM_THREADS_FOR_SHUFFLING" -min-rows "$SHUFFLE_MINROWS" -keep-target-rows "$SHUFFLE_KEEPROWS" -taper-window-scale "$TAPER_WINDOW_SCALE" | tee -a "$BASEDIR"/logs/outshuffle.txt
+)
 
-    echo "Export"
-    (
-        time ./export_model_for_selfplay.sh "$NAMEPREFIX" "$BASEDIR" "$USEGATING" | tee -a "$BASEDIR"/logs/outexport.txt
-    )
+echo "Train"
+# auto2 supplies the global-sample LR schedule. Export every four epochs to keep gatekeeper load near one candidate per cycle.
+time ./train.sh "$BASEDIR" "$TRAININGNAME" "$MODELKIND" "$BATCHSIZE" main -samples-per-epoch "$NUM_TRAIN_SAMPLES_PER_EPOCH" -swa-period-samples "$NUM_TRAIN_SAMPLES_PER_SWA" -epochs-per-export 8 -quit-if-no-data -stop-when-train-bucket-limited -no-repeat-files -max-train-bucket-per-new-data "$MAX_TRAIN_PER_DATA" -max-train-bucket-size "$MAX_TRAIN_SAMPLES_PER_CYCLE" -lr-scale-auto2 1.0
 
+echo "Export"
+(
+    time ./export_model_for_selfplay.sh "$NAMEPREFIX" "$BASEDIR" "$USEGATING" | tee -a "$BASEDIR"/logs/outexport.txt
+)
+
+# Export 之后立即测试新模型
+if ls "$BASEDIR"/modelstobetested/*/model.bin.gz >/dev/null 2>&1; then
+    echo "Gatekeeper (testing newly exported model)"
+    time ./bin/katago gatekeeper -rejected-models-dir "$BASEDIR"/rejectedmodels -accepted-models-dir "$BASEDIR"/models/ -sgf-output-dir "$BASEDIR"/gatekeepersgf/ -test-models-dir "$BASEDIR"/modelstobetested/ -config "$DATED_ARCHIVE"/gatekeeper.cfg -required-candidate-win-prop 0.55 -quit-if-no-nets-to-test | tee -a "$BASEDIR"/gatekeepersgf/stdout.txt
+else
+    echo "Gatekeeper (no model exported, skipping)"
+fi
+
+echo "Copy latest model to Windows"
+LATEST_MODEL=$(ls -t "$BASEDIR"/models/*/model.bin.gz "$BASEDIR"/rejectedmodels/*/model.bin.gz 2>/dev/null | head -1)
+if [ -n "$LATEST_MODEL" ] && [ -d "/mnt/d/weiqi/weight" ]; then
+    cp "$LATEST_MODEL" /mnt/d/weiqi/weight/model.bin.gz
+    echo "Copied $LATEST_MODEL to /mnt/d/weiqi/weight/model.bin.gz"
+else
+    echo "No model found or /mnt/d/weiqi/weight not available"
+fi
+
+echo "Refresh ELO tracker"
+bash "$BASEDIR"/scripts/elo_history.sh >/dev/null 2>&1
+
+echo "Refresh loss curves chart"
+python3 "$BASEDIR"/scripts/loss_curves.py --run "$TRAININGNAME" >/dev/null 2>&1 || echo "loss_curves 生成失败(不影响训练)"
+
+set +x
+stop_requested
 done
-
-exit 0
 }

@@ -92,3 +92,37 @@ cpp/build.ninja
 cpp/KataGoSwift.*
 cpp/include/KataGoSwift/KataGoSwift-swift.h
 cpp/external/katagocoreml/proto/
+
+/training/scripts/dated/
+/training/gatekeepersgf/
+
+# External model weights (katagotraining.org; JSON indexes are tracked)
+external_models/b6c96/*.txt.gz
+external_models/b10c128/*.txt.gz
+
+# Training outputs
+training/selfplay/
+training/logs/
+training/shuffleddata/
+training/train/
+training/rejectedmodels/
+training/modelstobetested/
+training/torchmodels_toexport/
+training/officialdata/
+training/officialshuffled/
+training/officialscratch/
+training/.official_training.lock
+training/models_backup/
+
+# Training caches (expensive to rebuild, kept on disk but not committed)
+training/scripts/.teacher_progress_cache.json
+models_extra/
+training/scripts/.opening_health_cache.json
+training/teacher_models/b10c384h6nbttflrs.bin.gz
+training/strong_pool/
+transformer_shadow*/
+training/scripts/.opening_11_cache.json
+training/scripts/.opening_edge_cache.json
+training/scripts/.teacher_blunder_cache.sqlite
+training/scripts/.teacher_blunder_cache.sqlite-*
+training/scripts/teacher_analysis_50v.cfg

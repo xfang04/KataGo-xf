@@ -220,6 +220,201 @@ b5c192nbt = {
     "v2_size":80,
 }
 
+
+b5c32nbt = {
+    "version":15,
+    "norm_kind":"fixup",
+    "bnorm_epsilon": 1e-4,
+    "bnorm_running_avg_momentum": 0.001,
+    "initial_conv_1x1": False,
+    "trunk_num_channels":32,
+    "mid_num_channels":16,
+    "gpool_num_channels":8,
+    "gamma_weight_decay_center_1":True,
+    "block_kind": [
+        ["rconv1","bottlenest2"],
+        ["rconv2","bottlenest2gpool"],
+        ["rconv3","bottlenest2"],
+        ["rconv4","bottlenest2gpool"],
+        ["rconv5","bottlenest2"],
+    ],
+    "p1_num_channels":8,
+    "g1_num_channels":8,
+    "v1_num_channels":8,
+    "sbv2_num_channels":16,
+    "num_scorebeliefs":4,
+    "v2_size":64,
+}
+
+b5c48nbt = {
+    "version":15,
+    "norm_kind":"fixup",
+    "bnorm_epsilon": 1e-4,
+    "bnorm_running_avg_momentum": 0.001,
+    "initial_conv_1x1": False,
+    "trunk_num_channels":48,
+    "mid_num_channels":24,
+    "gpool_num_channels":12,
+    "gamma_weight_decay_center_1":True,
+    "block_kind": [
+        ["rconv1","bottlenest2"],
+        ["rconv2","bottlenest2gpool"],
+        ["rconv3","bottlenest2"],
+        ["rconv4","bottlenest2gpool"],
+        ["rconv5","bottlenest2"],
+    ],
+    "p1_num_channels":12,
+    "g1_num_channels":12,
+    "v1_num_channels":12,
+    "sbv2_num_channels":24,
+    "num_scorebeliefs":4,
+    "v2_size":64,
+}
+
+b5c64nbt = {
+    "version":15,
+    "norm_kind":"fixup",
+    "bnorm_epsilon": 1e-4,
+    "bnorm_running_avg_momentum": 0.001,
+    "initial_conv_1x1": False,
+    "trunk_num_channels":64,
+    "mid_num_channels":32,
+    "gpool_num_channels":16,
+    "gamma_weight_decay_center_1":True,
+    "block_kind": [
+        ["rconv1","bottlenest2"],
+        ["rconv2","bottlenest2gpool"],
+        ["rconv3","bottlenest2"],
+        ["rconv4","bottlenest2gpool"],
+        ["rconv5","bottlenest2"],
+    ],
+    "p1_num_channels":16,
+    "g1_num_channels":16,
+    "v1_num_channels":16,
+    "sbv2_num_channels":32,
+    "num_scorebeliefs":4,
+    "v2_size":64,
+}
+
+b5c96nbt = {
+    "version":15,
+    "norm_kind":"fixup",
+    "bnorm_epsilon": 1e-4,
+    "bnorm_running_avg_momentum": 0.001,
+    "initial_conv_1x1": False,
+    "trunk_num_channels":96,
+    "mid_num_channels":48,
+    "gpool_num_channels":16,
+    "gamma_weight_decay_center_1":True,
+    "block_kind": [
+        ["rconv1","bottlenest2"],
+        ["rconv2","bottlenest2gpool"],
+        ["rconv3","bottlenest2"],
+        ["rconv4","bottlenest2gpool"],
+        ["rconv5","bottlenest2"],
+    ],
+    "p1_num_channels":16,
+    "g1_num_channels":16,
+    "v1_num_channels":16,
+    "sbv2_num_channels":32,
+    "num_scorebeliefs":4,
+    "v2_size":64,
+}
+
+b5c128nbt = {
+    "version":15,
+    "norm_kind":"fixup",
+    "bnorm_epsilon": 1e-4,
+    "bnorm_running_avg_momentum": 0.001,
+    "initial_conv_1x1": False,
+    "trunk_num_channels":128,
+    "mid_num_channels":64,
+    "gpool_num_channels":32,
+    "gamma_weight_decay_center_1":True,
+    "block_kind": [
+        ["rconv1","bottlenest2"],
+        ["rconv2","bottlenest2gpool"],
+        ["rconv3","bottlenest2"],
+        ["rconv4","bottlenest2gpool"],
+        ["rconv5","bottlenest2"],
+    ],
+    "p1_num_channels":32,
+    "g1_num_channels":32,
+    "v1_num_channels":32,
+    "sbv2_num_channels":64,
+    "num_scorebeliefs":4,
+    "v2_size":64,
+}
+
+
+b6c48nbt = {
+    **b5c48nbt,
+    "block_kind": [
+        ["rconv1","bottlenest2"],
+        ["rconv2","bottlenest2gpool"],
+        ["rconv3","bottlenest2"],
+        ["rconv4","bottlenest2gpool"],
+        ["rconv5","bottlenest2"],
+        ["rconv6","bottlenest2gpool"],
+    ],
+}
+
+
+b7c48nbt = {
+    **b5c48nbt,
+    "block_kind": [
+        ["rconv1","bottlenest2"],
+        ["rconv2","bottlenest2gpool"],
+        ["rconv3","bottlenest2"],
+        ["rconv4","bottlenest2gpool"],
+        ["rconv5","bottlenest2"],
+        ["rconv6","bottlenest2gpool"],
+        ["rconv7","bottlenest2"],
+    ],
+}
+
+
+b6c64nbt = {
+    **b5c64nbt,
+    "block_kind": [
+        ["rconv1","bottlenest2"],
+        ["rconv2","bottlenest2gpool"],
+        ["rconv3","bottlenest2"],
+        ["rconv4","bottlenest2gpool"],
+        ["rconv5","bottlenest2"],
+        ["rconv6","bottlenest2gpool"],
+    ],
+}
+
+
+b7c64nbt = {
+    **b5c64nbt,
+    "block_kind": [
+        ["rconv1","bottlenest2"],
+        ["rconv2","bottlenest2gpool"],
+        ["rconv3","bottlenest2"],
+        ["rconv4","bottlenest2gpool"],
+        ["rconv5","bottlenest2"],
+        ["rconv6","bottlenest2gpool"],
+        ["rconv7","bottlenest2"],
+    ],
+}
+
+
+b7c96nbt = {
+    **b5c96nbt,
+    "block_kind": [
+        ["rconv1","bottlenest2"],
+        ["rconv2","bottlenest2gpool"],
+        ["rconv3","bottlenest2"],
+        ["rconv4","bottlenest2gpool"],
+        ["rconv5","bottlenest2"],
+        ["rconv6","bottlenest2gpool"],
+        ["rconv7","bottlenest2"],
+    ],
+}
+
+
 b8c192nbt = {
     "version":15,
     "norm_kind":"fixup",
@@ -1197,6 +1392,100 @@ b5c192h3nbttfrs = {
     "v2_size":64,
 }
 
+# b5c96h2nbttfrs：nested bottleneck transformer 的最小 CUDA 可用规格（96→64 真瓶颈，2头 head dim 32）。
+# 与 b5c192h3nbttfrs 同 5 块同结构（bottlenest2transformerropesg），head dim 均 32，
+# 可用 migrate_tfr_expand_channels.py 扩通道迁移（96→192 时 heads 2→3，head_dim 不变）。
+# 注意：attention/FFN 跑在 mid 宽度（64ch），比 b5c96h3tfrs（mid 96）每次前向更便宜。
+b5c96h2nbttfrs = {
+    "version":17,
+    "norm_kind":"fixup",
+    "bnorm_epsilon": 1e-4,
+    "bnorm_running_avg_momentum": 0.001,
+    "initial_conv_1x1": False,
+    "gamma_weight_decay_center_1":True,
+    "trunk_num_channels":96,
+    "mid_num_channels":64,
+    "gpool_num_channels":32,
+    "transformer_ffn_channels":192,
+    "transformer_heads":2,
+    "transformer_kv_heads":2,
+    "block_kind": [[f"block{i}","bottlenest2transformerropesg"] for i in range(1,6)],
+    "p1_num_channels":32,
+    "g1_num_channels":32,
+    "v1_num_channels":32,
+    "sbv2_num_channels":48,
+    "num_scorebeliefs":4,
+    "v2_size":64,
+}
+
+# b5c96h2nbttfrs → b5c192h3nbttfrs 的中间档：trunk 128，mid 96（=192 档的 mid），3头 head dim 32。
+# 一步迁移 96→192（参数 ~2.16x）偏大时的缓冲：96→128→192，每步 head_dim 均保持 32。
+b5c128h3nbttfrs = {
+    **b5c96h2nbttfrs,
+    "trunk_num_channels":128,
+    "mid_num_channels":96,
+    "transformer_ffn_channels":256,
+    "transformer_heads":3,
+    "transformer_kv_heads":3,
+}
+
+# b5c128h3nbttfrs 的下一步（或 96→160→192 路径）：trunk 160，mid 96，3头 head dim 32。
+b5c160h3nbttfrs = {
+    **b5c128h3nbttfrs,
+    "trunk_num_channels":160,
+}
+
+# lrs 变体（learnable rope + swiglu）：上游新一代配置（b4c256h4nbttflrs 起）均用 learnable rope，
+# 比固定 theta=100 的 RoPE 更适合混合棋盘（7-19），且解锁 inline registers 等后续特性。
+# 迁移注意：rope_freqs 是 3-D 张量 (kv_heads, P, 2)，migrate_tfr_expand_channels.py 需支持 ndim 3。
+b5c96h2nbttflrs = {
+    **b5c96h2nbttfrs,
+    "learnable_rope": True,
+}
+b5c192h3nbttflrs = {
+    **b5c192h3nbttfrs,
+    "learnable_rope": True,
+}
+# lrs 变体（learnable_rope）——b5c96h2nbttflrs → b5c128h3nbttfrs/160 的迁移目标必须带
+# learnable_rope 键（迁移脚本 assert 新旧 config 键集合一致，旧 checkpoint 有该键）。
+b5c128h3nbttflrs = {
+    **b5c128h3nbttfrs,
+    "learnable_rope": True,
+}
+b5c160h3nbttflrs = {
+    **b5c160h3nbttfrs,
+    "learnable_rope": True,
+}
+
+# ===== 成长链扩展（b5c96h2nbttflrs 起，2026-08-04 注册）=====
+# 路径：b5c96h2 → b7c96h2（加深 2 块，migrate_add_blocks.py 块复制）
+#     → b7c192h3（一步加宽，migrate_tfr_expand_channels.py；如需中间档 128/160 可临时注册）
+# 规则：head dim 始终 = mid_num_channels / transformer_heads = 32（CUDA flash attention 约束）；
+# 必须用 lrs 变体（learnable_rope）——迁移脚本 assert 新旧 config 键集合一致，
+# 旧 checkpoint 有 learnable_rope 键，固定 rope 的 nbttfrs 规格不能作为迁移目标。
+b7c96h2nbttflrs = {
+    **b5c96h2nbttflrs,
+    "block_kind": [[f"block{i}", "bottlenest2transformerropesg"] for i in range(1, 8)],
+}
+b7c192h3nbttflrs = {
+    **b5c192h3nbttflrs,
+    "block_kind": [[f"block{i}", "bottlenest2transformerropesg"] for i in range(1, 8)],
+}
+# 加头档（2026-08-11 注册）：b5c192h3nbttflrs → b5c256h4nbttflrs（3头→4头，
+# head_dim 32 约束下 mid 96→128，trunk 192→256，ffn 256→384；尾部跟随 b4c256h4）。
+# 迁移：migrate_tfr_expand_channels.py（形状驱动，head 数扩展 + rope kv_heads 特例）。
+b5c256h4nbttflrs = {
+    **b5c192h3nbttflrs,
+    "trunk_num_channels":256,
+    "mid_num_channels":128,
+    "transformer_ffn_channels":384,
+    "transformer_heads":4,
+    "transformer_kv_heads":4,
+    "sbv2_num_channels":64,
+    "num_scorebeliefs":6,
+    "v2_size":80,
+}
+
 b4c256h4nbttflrs = {
     "version":17,
     "norm_kind":"fixup",
@@ -1470,6 +1759,15 @@ b14c192h6tfrs = {
     "sbv2_num_channels":80,
     "num_scorebeliefs":8,
     "v2_size":96,
+}
+
+# Plain transformer sized to closely match b8c192nbt in parameter count.
+# Eight attention+SwiGLU layers, 192 hidden dims, 6 heads (head dim 32),
+# and learnable 2-D RoPE. Intended for shadow-training architecture comparisons.
+b8c192h6tflrs = {
+    **b14c192h6tfrs,
+    "learnable_rope": True,
+    "block_kind": [item for i in range(1,9) for item in [[f"attn{i}","attnrope"],[f"ffn{i}","ffnsg"]]],
 }
 
 b2b13c192h6tfrs = {
@@ -1841,6 +2139,17 @@ base_config_of_name = {
     "b10c128": b10c128,      # Historic katago architecture
     "b5c192nbt": b5c192nbt,  # Probably better (nbt architecture is better)
 
+    "b5c32nbt": b5c32nbt,
+    "b5c48nbt": b5c48nbt,
+    "b5c64nbt": b5c64nbt,
+    "b5c96nbt": b5c96nbt,
+    "b5c128nbt": b5c128nbt,
+    "b6c48nbt": b6c48nbt,
+    "b7c48nbt": b7c48nbt,
+    "b6c64nbt": b6c64nbt,
+    "b7c64nbt": b7c64nbt,
+    "b7c96nbt": b7c96nbt,
+
     "b8c192nbt": b8c192nbt,
 
     # Small convnets
@@ -1883,16 +2192,32 @@ base_config_of_name = {
     # "tf" = transformer, "r" or "lr" = rope or learnable rope, "s" = swiglu
 
     # Tiny transformer models
-    "b5c48h3tfr": b5c48h3tfr,  # no swiglu
+    "b5c48h3tfr": b5c48h3tfr,  # no swiglu (CUDA 后端不可用，仅 python 侧实验)
     "b7c96h3tfrs": b7c96h3tfrs,
     "b7c96h6kv3qk32v16tflrs": b7c96h6kv3qk32v16tflrs, # testing wacky gqa and channel differences
     "b8c96h3tfrs": b8c96h3tfrs,
+    "b5c96h2nbttfrs": b5c96h2nbttfrs,
+    "b5c96h2nbttflrs": b5c96h2nbttflrs,
+    "b7c96h2nbttflrs": b7c96h2nbttflrs,
+    "b5c128h3nbttfrs": b5c128h3nbttfrs,
+    "b5c128h3nbttflrs": b5c128h3nbttflrs,
+    "b5c160h3nbttfrs": b5c160h3nbttfrs,
+    "b5c160h3nbttflrs": b5c160h3nbttflrs,
     "b5c192h3nbttfrs": b5c192h3nbttfrs,
+    "b5c192h3nbttflrs": b5c192h3nbttflrs,
+    "b5c256h4nbttflrs": b5c256h4nbttflrs,
+    "b7c192h3nbttflrs": b7c192h3nbttflrs,
+
+    # 成长链（nbttflrs 同族，全程可无损 migrate；详见 docs/growth_chain.md）
+    # mini 链：b3c48h1 → b5c48h1 → b5c64h1 → b5c64h2 → b5c96h2（主链锚点）
+    # 扩展链：b5c96h2 → b7c96h2（加深 2 块）→ b7c192h3（加宽）
+
     "b4c256h4nbttflrs": b4c256h4nbttflrs,
 
     # Small transformer models
     "b14c192h6tfrs": b14c192h6tfrs,
     "b14c192h6tflrs": {**b14c192h6tfrs, "learnable_rope": True},
+    "b8c192h6tflrs": b8c192h6tflrs,
     "b5c384h6nbttflrs": b5c384h6nbttflrs,
     "b6c384h6nbttflrs": b6c384h6nbttflrs,
     "b7c384h6nbttflrs": b7c384h6nbttflrs,
