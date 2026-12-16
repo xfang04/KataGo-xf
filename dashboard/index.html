@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>弈研 · Mix256 训练台</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f7;color:#182f39;font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main,header{width:min(1200px,94%);margin:auto}header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:20px 0}nav{justify-content:flex-start}b{font-size:17px}small,.muted{color:#607580;font-size:13px}
+button,a,select{cursor:pointer;text-decoration:none;border:1px solid #dce3e6;background:white;color:#28454e;border-radius:7px;padding:7px 12px;font:inherit}button:hover,a:hover,select:hover{border-color:#078973}
+.logo{background:repeating-linear-gradient(90deg,transparent 0 8px,#86592b 8px 9px),repeating-linear-gradient(transparent 0 8px,#86592b 8px 9px),#efbf79;border-radius:8px;width:35px;height:35px;position:relative}
+.logo:before{content:"";position:absolute;left:4px;top:4px;width:10px;height:10px;border-radius:50%;background:#102429;box-shadow:9px 9px white,18px 0 #102429}
+section,article{border:1px solid #dee6e9;background:white;border-radius:14px;padding:20px;min-width:0}
+main{display:grid;gap:16px;padding-bottom:36px}.hero{background:#10343c;color:white;padding:24px;border:none}.hero small{color:#b0cbd0}
+h1{font-size:26px;margin:4px 0 12px}h2{font-size:16px;margin:0}strong{display:block;font-size:27px;letter-spacing:-.6px;margin:4px 0}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.charts{grid-template-columns:1.45fr 1fr}
+.steps{display:flex;gap:6px;margin:18px 0 0}.steps div{flex:1;padding-top:8px;border-top:4px solid #345760;color:#acc3c8}.steps .done{border-color:#5dada0}.steps .active{color:#7ff2d2;border-color:#62e0bd}
+.ok{color:#007e67}.bad{color:#bf503b}#status{font-weight:600}.pill{background:#d5faeb;color:#0d6959;padding:4px 11px;border-radius:15px}
+canvas{width:100%;height:166px;display:block;margin-top:10px}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:right;margin-top:12px}td,th{padding:10px;border-bottom:1px solid #edf1f2}th{font-size:12px;background:#f6f8f9;color:#59717c}td:first-child,th:first-child{text-align:left}tbody tr:hover{background:#f2fbf8}
+pre{white-space:pre-wrap;word-break:break-all;background:#112c35;color:#d2eee6;border-radius:9px;padding:15px;overflow:auto;max-height:330px;font:13px/1.7 monospace;margin-bottom:0}
+@media(max-width:850px){.grid{grid-template-columns:1fr 1fr}.charts{grid-template-columns:1fr}article,section,.hero{padding:14px}strong{font-size:22px}.steps{font-size:12px}header{gap:8px}h1{font-size:21px}}
+</style>
+<header><nav><i class="logo"></i><b>弈研 · 训练监控</b><span id="status">连接中</span></nav><nav><small id="clock"></small><button id="pause">暂停刷新</button><button id="reload">立即刷新</button></nav></header>
+<main>
+<section class="hero"><div class="row"><small>Mix256-RSNH　/　19 × 19　/　Aurora · BF16</small><span class="pill" id="badge"></span></div>
+<h1 id="title">正在读取训练状态…</h1><div id="detail"></div><div class="steps" id="steps"></div></section>
+<div class="grid">
+<article><small>累计训练样本</small><strong id="samples">—</strong><small id="epoch"></small></article>
+<article><small>上轮产出 · 行/小时</small><strong id="rate">—</strong><small id="rows"></small></article>
+<article><small>已接受模型 Elo</small><strong id="elo">—</strong><small id="accepted"></small></article>
+<article><small id="scoreLabel">最近已完成门测得分率</small><strong id="score">—</strong><small id="gate"></small></article>
+</div>
+<div class="grid charts"><section><div class="row"><h2>训练趋势</h2><select id="metric"><option value="p0loss">策略损失</option><option value="vloss">价值损失</option><option value="sloss">得分损失</option><option value="pacc1">策略准确率</option><option value="gnorm_batch">梯度范数</option><option value="ptentr">策略目标熵</option><option value="elo">链式 Elo</option></select></div>
+<strong id="value">—</strong><canvas id="curve"></canvas><small id="range"></small></section>
+<section><div class="row"><h2>GPU 利用率</h2><small id="gpuTime"></small></div><strong id="gpu">—</strong><canvas id="usage"></canvas><small id="hardware"></small></section></div>
+<section><div class="row"><h2>最近轮次</h2><nav><select id="filter"><option value="">全部结果</option><option>PASS</option><option>FAIL</option></select><a href="/cycles.csv" download>导出 CSV</a></nav></div>
+<div class="scroll"><table><thead><tr><th>启动时间</th><th>产数模型</th><th>用时</th><th>训练增量</th><th>新增行</th><th>GPU</th><th>候选</th><th>门测得分</th><th>结果</th><th>链式 Elo</th></tr></thead><tbody id="history"></tbody></table></div>
+<small>点击轮次查看各阶段耗时 · 门测阈值 55%（200 局需 110 分，可提前结束）</small><p id="timing"></p></section>
+<section><div class="row"><h2>运行日志</h2><nav><a href="/loss.png" target="_blank">损失全图</a><a href="/elo.png" target="_blank">Elo 全图</a><button id="copy">复制日志</button></nav></div><pre id="log"></pre></section>
+<small>本机只读 · 每 5 秒刷新 · 暂停刷新不会暂停训练 · 空闲时显示最近一次采样</small>
+</main>
+<script>
+const el=id=>document.getElementById(id), show=(id,val)=>el(id).textContent=val
+const num=val=>Number(val).toLocaleString('en-US'), time=stamp=>new Date(stamp*1000).toTimeString().slice(0,8)
+const duration=val=>Math.floor(val/60)+'分'+Math.floor(val%60)+'秒', short=name=>name?.match(/-s(\d+)-/)?.[1]?'s'+name.match(/-s(\d+)-/)[1]:name||'—'
+const names={Selfplay:'自对弈',Shuffle:'数据打乱',Train:'训练',Export:'导出',Gatekeeper:'门测'}
+let state, paused=false, selected, fetching=false
+function chart(id,values,color,fixed=false){
+ const canvas=el(id),ctx=canvas.getContext('2d'),width=canvas.clientWidth,height=canvas.clientHeight,scale=devicePixelRatio
+ canvas.width=width*scale;canvas.height=height*scale;ctx.scale(scale,scale)
+ if(!values.length)return
+ const low=fixed?0:Math.min(...values),high=fixed?100:Math.max(...values)
+ ctx.font='11px system-ui';ctx.fillStyle='#627880'
+ for(let tick=0;tick<=4;tick++){
+  const top=10+tick*(height-24)/4
+  ctx.fillText(+(high-(high-low)*tick/4).toFixed(4),0,top+4)
+  ctx.fillRect(56,top,width-56,.18)
+ }
+ const coords=values.map((value,index)=>[57+index*(width-62)/Math.max(1,values.length-1),10+(height-24)*(high===low?.5:(high-value)/(high-low))])
+ ctx.beginPath();coords.forEach(point=>ctx.lineTo(...point));ctx.strokeStyle=color;ctx.lineWidth=2;ctx.stroke()
+ ctx.beginPath();ctx.arc(...coords.at(-1),3.5,0,7);ctx.fillStyle=color;ctx.fill()
+ canvas.onmousemove=event=>{const index=Math.max(0,Math.min(values.length-1,Math.round((event.offsetX-57)/(width-62)*(values.length-1))));canvas.title=String(values[index])}
+}
+function curves(){
+ if(!state)return
+ const key=el('metric').value,series=key==='elo'?state.history:state.metrics,values=series.map(row=>+row[key]).filter(Number.isFinite)
+ show('value',values.length?(key==='pacc1'?(values.at(-1)*100).toFixed(2)+'%':num(values.at(-1).toFixed(3))):'—')
+ show('range',key==='elo'?'按轮次 · random = 0，拒绝不推进':'按记录顺序 · '+num(series[0]?.nsamp)+' → '+num(series.at(-1)?.nsamp)+' 个样本')
+ chart('curve',values,'#008e76');chart('usage',state.gpu.map(row=>row[1]),'#437bc8',true)
+}
+function cycleResult(row){
+ if(row.result!=='-')return row.result
+ if(+row.samples===0&&row.model==='random')return '冷启动'
+ if(+row.delta_samples>0&&+row.exports===0)return '已训练 · 未导出'
+ return '未门测'
+}
+function table(){
+ const body=el('history');body.replaceChildren()
+ const rows=state.history.filter(row=>!el('filter').value||row.result===el('filter').value).reverse()
+ function timing(row){selected=row.cycle;show('timing',short(row.candidate)+'　'+Object.entries(names).map(([key,name])=>name+' '+row[key+'_s']+'s').join('　'))}
+ show('timing','')
+ for(const row of rows){
+  const tr=body.insertRow();tr.style.cursor='pointer';tr.onclick=()=>timing(row)
+  const stamp=row.cycle
+  for(const val of [stamp.slice(4,6)+'/'+stamp.slice(6,8)+' '+stamp.slice(9,11)+':'+stamp.slice(11,13),short(row.model),duration(row.seconds),'+'+num(row.delta_samples),num(row.new_rows),row.gpu_pct+'%',short(row.candidate),row.gate_games?row.score+' / '+row.gate_games:'—',cycleResult(row),row.elo]){
+    const cell=tr.insertCell();cell.textContent=val;cell.className=val==='FAIL'?'bad':val==='PASS'?'ok':''
+  }
+ }
+ if(rows.length)timing(rows.find(row=>row.cycle===selected)||rows[0])
+}
+function gateRate(points,games){
+ if(!games)return '等待首局'
+ return (points*100>=55*games?'🟢 ':'🔴 ')+(100*points/games).toFixed(2)+'%'
+}
+function render(data){
+ state=data
+ const last=data.history.at(-1)??{samples:0,epochs:0,accepted:'random',elo:0,delta_elo:0},gate=data.history.filter(row=>row.gate_games).at(-1),phase=data.phase,latest=data.metrics.at(-1)
+ const liveGate=phase==='Gatekeeper',rate=gateRate(data.points,data.gateGames)
+ const progress={Selfplay:'已完成 '+data.games+' / 500 局',Train:'已完成 '+data.epochs+' / 4 个 Epoch',Gatekeeper:rate+' · 已结算 '+data.gateGames+' / 200 局'}
+ show('status',data.live?(data.stop?'轮末停止':'● 运行中'):'已停止');el('status').className=data.live?'ok':'bad'
+ show('clock',time(data.now)+' 更新');show('badge','第 '+(data.count+(last?.cycle===data.cycle?0:1))+' 轮')
+ show('title',(phase==='exit-0'?'本轮已完成':names[phase]||phase)+'　'+(progress[phase]||''))
+ show('detail','产数 '+short(data.source)+'　·　阶段用时 '+duration((data.live?data.now:+data.stages.at(-1)[0])-data.stages.at(-1)[0])+'　·　磁盘可用 '+data.free+' GiB'+(data.lr?'　·　LR '+Number(data.lr).toExponential(2)+'　·　SWA '+data.swa:''))
+ el('steps').replaceChildren(...Object.entries(names).map(([key,name])=>{const step=document.createElement('div');step.textContent=name;step.className=phase===key?'active':data.stages.some(row=>row[1]===key)?'done':'';return step}))
+ show('samples',num(Math.max(+last.samples,latest?.nsamp||0)));show('epoch','累计 '+last.epochs+' 个已归档 Epoch')
+ show('rate',last.cycle?num(last.rows_hour):'—');show('rows',last.cycle?'新增 '+num(last.new_rows)+' 行 · '+last.games+' 局':'等待首次归档')
+ show('elo',last.elo);show('accepted',short(last.accepted)+' · Δ '+last.delta_elo)
+ show('scoreLabel',liveGate?'本轮实时得分率 · 门槛 55%':'最近已完成门测得分率')
+ show('score',liveGate?rate:gate?(100*gate.score/gate.gate_games).toFixed(2)+'%':'—')
+ show('gate',liveGate?data.points+' 分 / '+data.gateGames+' 局 · '+short(data.candidate):gate?gate.score+' / '+gate.gate_games+' · '+gate.result:'未门测')
+ const gpu=data.gpu.at(-1)
+ show('gpu',gpu?gpu[1]+'%':'—');show('gpuTime',gpu?time(gpu[0])+' 采样':'等待采样')
+ show('hardware',gpu?gpu[2]+' W　·　'+num(gpu[3])+' MiB　·　最近 '+data.gpu.length+' 个采样点':'')
+ curves();table()
+ const log=el('log'),bottom=log.scrollHeight-log.scrollTop-log.clientHeight<30
+ log.textContent=data.log.join('\n');if(bottom)log.scrollTop=log.scrollHeight
+}
+async function update(){
+ if(fetching)return
+ fetching=true
+ try{const response=await fetch('/status');if(!response.ok)throw Error();render(await response.json())}
+ catch{show('status','更新失败 · 等待重试');el('status').className='bad'}
+ finally{fetching=false}
+}
+el('pause').onclick=()=>{paused=!paused;show('pause',paused?'恢复刷新':'暂停刷新');if(!paused)update()}
+el('reload').onclick=update;el('metric').onchange=curves;el('filter').onchange=table
+el('copy').onclick=async()=>{try{await navigator.clipboard.writeText(el('log').textContent);show('copy','已复制')}catch{show('copy','请手动复制')}setTimeout(()=>show('copy','复制日志'),2000)}
+window.onresize=curves;update();setInterval(()=>{if(!paused&&!document.hidden)update()},5000)
+</script></html>

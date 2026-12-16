@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+set -euo pipefail
+D="$KATAGO_BASEDIR"
+cd "$(cat "$D/snapshot.path")"
+KIND=b2b3c256h4nbttflrs-fson-silu-rsnh
+RUN="$KIND"_run
+exec 9>"$D/loop.lock"
+flock -n 9 || { echo "Another cycle is running"; exit 1; }
+LOG=$D/logs/$(date +%Y%m%d-%H%M%S)
+mkdir "$LOG"
+echo "$LOG" > "$D/current"
+exec > >(tee -a "$LOG/cycle.log") 2>&1
+stage() {
+    echo "$(date +%s) $1" | tee -a "$LOG/stages"
+}
+trap 'stage "exit-$?"' EXIT
+stage start
+run_gate() {
+  if compgen -G "$D/modelstobetested/*/model.bin.gz" >/dev/null; then
+    stage Gatekeeper
+    time ./bin/katago gatekeeper -config gatekeeper.cfg \
+      -rejected-models-dir "$D/rejectedmodels" -accepted-models-dir "$D/models" \
+      -sgf-output-dir "$D/gatekeepersgf" -test-models-dir "$D/modelstobetested" \
+      -required-candidate-win-prop 0.55 -quit-if-no-nets-to-test \
+      | tee -a "$D/gatekeepersgf/stdout.txt"
+    if compgen -G "$D/modelstobetested/*/model.bin.gz" >/dev/null; then
+      echo "Unresolved candidate, check gatekeeper logs" >&2
+      exit 1
+    fi
+  fi
+}
+date '+%Y-%m-%d %H:%M:%S%z'
+if compgen -G "$D/torchmodels_toexport/*/model.ckpt" >/dev/null ||
+   compgen -G "$D/torchmodels_toexport/*.exported" >/dev/null; then
+  echo "Interrupted export, inspect torchmodels_toexport before resuming" >&2
+  exit 1
+fi
+run_gate
+stage Selfplay
+time ./bin/katago selfplay -config selfplay.cfg -max-games-total 500 \
+  -output-dir "$D/selfplay" -models-dir "$D/models" | tee -a "$D/selfplay/stdout.txt"
+stage Shuffle
+if ! (
+time SKIP_VALIDATE=1 ./shuffle.sh "$D" "$D/shufflescratch" 8 \
+  -min-rows 100000 -keep-target-rows 600000 -taper-window-scale 50000 \
+  -approx-rows-per-out-file 8192 | tee -a "$D/logs/outshuffle.txt" "$LOG/shuffle.log" ); then
+  if grep -Eq '^Not enough rows, only [0-9]+ \(fewer than 100000\)' "$LOG/shuffle.log" && ! test -d "$D/train"; then
+    stage cold
+    exit 0
+  fi
+  exit 1
+fi
+stage Train
+time ./train.sh "$D" "$RUN" "$KIND" 128 main \
+  -use-bf16 -use-aurora -wd-floor-frac 0.05 \
+  -lr-cycle-low 2 -lr-cycle-high 8 -lr-cycle-up-epochs 2 -lr-cycle-down-epochs 2 \
+  -samples-per-epoch 24576 -epochs-per-export 4 -max-epochs-this-instance 4 \
+  -swa-period-samples 12288 -swa-scale 2 \
+  -initial-train-bucket-level 98304 -max-train-bucket-per-new-data 4 \
+  -max-train-bucket-size 98304 -stop-when-train-bucket-limited \
+  -quit-if-no-data -no-repeat-files -sub-epochs 1 -allow-partial-final-epoch
+stage Export
+time ./export_model_for_selfplay.sh xf-mix256-a01 "$D" 1 | tee -a "$D/logs/outexport.txt"
+run_gate
+date '+%Y-%m-%d %H:%M:%S%z'

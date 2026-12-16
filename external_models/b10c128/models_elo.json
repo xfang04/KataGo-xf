@@ -1,0 +1,30 @@
+{
+  "source": "https://katagotraining.org/networks/kata1/",
+  "architecture": "b10c128 (10 blocks, 128 channels, kata1 run, extended training)",
+  "generated": "2026-09-02",
+  "elo_scale_note": "kata1 run ELO scale; directly continues the b6c96 segment on the same official rating scale",
+  "models": [
+    {"name":"kata1-b10c128-s41138688-d27396855","elo":10148.9,"uncertainty":15.5,"games":3851,"file":"kata1-b10c128-s41138688-d27396855.txt.gz","url":"https://media.katagotraining.org/uploaded/networks/models/kata1/kata1-b10c128-s41138688-d27396855.txt.gz"},
+    {"name":"kata1-b10c128-s46989824-d28642604","elo":10247.6,"uncertainty":15.2,"games":3851,"file":"kata1-b10c128-s46989824-d28642604.txt.gz","url":"https://media.katagotraining.org/uploaded/networks/models/kata1/kata1-b10c128-s46989824-d28642604.txt.gz"},
+    {"name":"kata1-b10c128-s56992512-d31122236","elo":10385.2,"uncertainty":14.4,"games":3852,"file":"kata1-b10c128-s56992512-d31122236.txt.gz","url":"https://media.katagotraining.org/uploaded/networks/models/kata1/kata1-b10c128-s56992512-d31122236.txt.gz"},
+    {"name":"kata1-b10c128-s61853696-d32291607","elo":10419.0,"uncertainty":14.3,"games":3849,"file":"kata1-b10c128-s61853696-d32291607.txt.gz","url":"https://media.katagotraining.org/uploaded/networks/models/kata1/kata1-b10c128-s61853696-d32291607.txt.gz"},
+    {"name":"kata1-b10c128-s70874624-d34594597","elo":10477.8,"uncertainty":14.2,"games":3853,"file":"kata1-b10c128-s70874624-d34594597.txt.gz","url":"https://media.katagotraining.org/uploaded/networks/models/kata1/kata1-b10c128-s70874624-d34594597.txt.gz"},
+    {"name":"kata1-b10c128-s82632704-d37596868","elo":10578.3,"uncertainty":14.1,"games":3859,"file":"kata1-b10c128-s82632704-d37596868.txt.gz","url":"https://media.katagotraining.org/uploaded/networks/models/kata1/kata1-b10c128-s82632704-d37596868.txt.gz"},
+    {"name":"kata1-b10c128-s93345024-d40371384","elo":10625.9,"uncertainty":13.9,"games":3854,"file":"kata1-b10c128-s93345024-d40371384.txt.gz","url":"https://media.katagotraining.org/uploaded/networks/models/kata1/kata1-b10c128-s93345024-d40371384.txt.gz"},
+    {"name":"kata1-b10c128-s108710656-d44395882","elo":10698.8,"uncertainty":13.7,"games":3850,"file":"kata1-b10c128-s108710656-d44395882.txt.gz","url":"https://media.katagotraining.org/uploaded/networks/models/kata1/kata1-b10c128-s108710656-d44395882.txt.gz"},
+    {"name":"kata1-b10c128-s123999232-d48413176","elo":10760.0,"uncertainty":13.6,"games":3859,"file":"kata1-b10c128-s123999232-d48413176.txt.gz","url":"https://media.katagotraining.org/uploaded/networks/models/kata1/kata1-b10c128-s123999232-d48413176.txt.gz"},
+    {"name":"kata1-b10c128-s135201280-d51287678","elo":10773.7,"uncertainty":13.7,"games":3850,"file":"kata1-b10c128-s135201280-d51287678.txt.gz","url":"https://media.katagotraining.org/uploaded/networks/models/kata1/kata1-b10c128-s135201280-d51287678.txt.gz"},
+    {"name":"kata1-b10c128-s146897408-d54258564","elo":10837.3,"uncertainty":13.4,"games":3850,"file":"kata1-b10c128-s146897408-d54258564.txt.gz","url":"https://media.katagotraining.org/uploaded/networks/models/kata1/kata1-b10c128-s146897408-d54258564.txt.gz"},
+    {"name":"kata1-b10c128-s163745024-d58749683","elo":10894.6,"uncertainty":13.6,"games":3850,"file":"kata1-b10c128-s163745024-d58749683.txt.gz","url":"https://media.katagotraining.org/uploaded/networks/models/kata1/kata1-b10c128-s163745024-d58749683.txt.gz"},
+    {"name":"kata1-b10c128-s174594048-d61555286","elo":10898.5,"uncertainty":13.5,"games":3866,"file":"kata1-b10c128-s174594048-d61555286.txt.gz","url":"https://media.katagotraining.org/uploaded/networks/models/kata1/kata1-b10c128-s174594048-d61555286.txt.gz"},
+    {"name":"kata1-b10c128-s182492416-d63545831","elo":10944.1,"uncertainty":13.5,"games":3850,"file":"kata1-b10c128-s182492416-d63545831.txt.gz","url":"https://media.katagotraining.org/uploaded/networks/models/kata1/kata1-b10c128-s182492416-d63545831.txt.gz"},
+    {"name":"kata1-b10c128-s189537536-d65328726","elo":10958.6,"uncertainty":13.7,"games":3859,"file":"kata1-b10c128-s189537536-d65328726.txt.gz","url":"https://media.katagotraining.org/uploaded/networks/models/kata1/kata1-b10c128-s189537536-d65328726.txt.gz"},
+    {"name":"kata1-b10c128-s197428736-d67404019","elo":10956.6,"uncertainty":13.3,"games":3856,"file":"kata1-b10c128-s197428736-d67404019.txt.gz","url":"https://media.katagotraining.org/uploaded/networks/models/kata1/kata1-b10c128-s197428736-d67404019.txt.gz"},
+    {"name":"kata1-b10c128-s258941696-d77667876","elo":11074.5,"uncertainty":14.1,"games":3856,"file":"kata1-b10c128-s258941696-d77667876.txt.gz","url":"https://media.katagotraining.org/uploaded/networks/models/kata1/kata1-b10c128-s258941696-d77667876.txt.gz"},
+    {"name":"kata1-b10c128-s356821760-d90717864","elo":11175.5,"uncertainty":13.9,"games":3851,"file":"kata1-b10c128-s356821760-d90717864.txt.gz","url":"https://media.katagotraining.org/uploaded/networks/models/kata1/kata1-b10c128-s356821760-d90717864.txt.gz"},
+    {"name":"kata1-b10c128-s501483520-d110698189","elo":11279.1,"uncertainty":13.8,"games":3858,"file":"kata1-b10c128-s501483520-d110698189.txt.gz","url":"https://media.katagotraining.org/uploaded/networks/models/kata1/kata1-b10c128-s501483520-d110698189.txt.gz"},
+    {"name":"kata1-b10c128-s703702016-d138602199","elo":11345.8,"uncertainty":13.6,"games":3850,"file":"kata1-b10c128-s703702016-d138602199.txt.gz","url":"https://media.katagotraining.org/uploaded/networks/models/kata1/kata1-b10c128-s703702016-d138602199.txt.gz"},
+    {"name":"kata1-b10c128-s919229184-d169515535","elo":11479.5,"uncertainty":13.7,"games":3850,"file":"kata1-b10c128-s919229184-d169515535.txt.gz","url":"https://media.katagotraining.org/uploaded/networks/models/kata1/kata1-b10c128-s919229184-d169515535.txt.gz"},
+    {"name":"kata1-b10c128-s1141046784-d204142634","elo":11523.2,"uncertainty":13.7,"games":3849,"file":"kata1-b10c128-s1141046784-d204142634.txt.gz","url":"https://media.katagotraining.org/uploaded/networks/models/kata1/kata1-b10c128-s1141046784-d204142634.txt.gz"}
+  ]
+}

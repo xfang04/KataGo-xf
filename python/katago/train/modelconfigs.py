@@ -1828,6 +1828,14 @@ b5c384h6nbttflrtab2cheaps = {
 
 
 base_config_of_name = {
+    "b2b3c256h4nbttflrs": {**b4c256h4nbttflrs, "block_kind": [
+        ["block1", "bottlenest2"],
+        ["block2", "bottlenest2"],
+        ["block3", "bottlenest2transformerropesg"],
+        ["block4", "bottlenest2transformerropesg"],
+        ["block5", "bottlenest2transformerropesg"],
+    ]},
+
     # CONVNETS ====================================================================
     # "nbt" (nested bottleneck) architectures are usually much better than the plain residual block nets
 
