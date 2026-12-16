@@ -2,6 +2,8 @@
 
 2026-12-15 · KataGo 基线 `3bb29ccc` · RTX 5070 Ti 单卡
 
+**2026-12-16 更新**　[首轮实训复盘与棋谱核查](Mix256A01.zh-CN.md)覆盖 15 轮和 12 次门测。下一项建议是用 7～19 路混合自对弈做对照，按 19 路单独验收。
+
 **首次开跑请看 [mix256 初期自对弈指南](Mix256Selfplay.zh-CN.md)。** 单卡先跑一条 19 路自对弈线，使用 CUDA、mix256 加 `-rsnh`、Aurora 和周期学习率，门测固定 55%。本页保留原始测速、备选架构和后续实验设计。首轮不需要旧备份、官方 NPZ 或教师模型。
 
 ## 5070 Ti 性能实测
@@ -113,7 +115,7 @@ VibeGo 使用公开局面，统一由 kata1-b18c384nbt 标注，无自身 RL 循
 
 ### 候选池与本地预检
 
-2026-12-15，在 Apple Silicon 上用本仓库 PyTorch 模型逐个实例化，统计 `requires_grad` 参数，9 项均已通过随机初始化及 .bin 导出。计数涵盖训练头，与官方历史网络导出参数口径不同。除 ref 外都采用 FSON + SiLU。自定义项只在本地预检进程中构造，尚未注册到 train.py。下文给出另一台机器可独立复现的配置和测试条件。
+2026-12-15，在 Apple Silicon 上用本仓库 PyTorch 模型逐个实例化，统计 `requires_grad` 参数，9 项均已通过随机初始化及 .bin 导出。计数涵盖训练头，与官方历史网络导出参数口径不同。除 ref 外都采用 FSON + SiLU。自定义项只在本地预检进程中构造，当时未注册到 train.py。下文给出另一台机器可独立复现的配置和测试条件。
 
 | ID | 架构 | 可训练参数 | 比较目的 |
 |---|---|---:|---|
@@ -131,7 +133,7 @@ VibeGo 使用公开局面，统一由 kata1-b18c384nbt 标注，无自身 RL 循
 
 ### mix256 和上游混合架构的关系
 
-`mix256` 是本实验的简称。按上游命名习惯可写成 `b2b3c256h4nbttflrs-fson-silu`，此名称尚未注册。最接近的是 [b2b5c384h6nbttflrs](../python/katago/train/modelconfigs.py#L1967)，同样在前面放两个卷积 NBT2，之后全部使用 Transformer NBT2。后者有 5 个 TF 外层块、内部宽 192、6 头、FFN 512。另一个近亲是 [b4b4c384h6nbttflrs](../python/katago/train/modelconfigs.py#L1976)。加上 FSON + SiLU 后，两个上游配置本地实例化分别有 8,277,653 和 10,197,653 个可训练参数，明显超过约 3M 的目标。
+`mix256` 是本实验的简称。按上游命名习惯可写成 `b2b3c256h4nbttflrs-fson-silu`，本分支现已注册，A01 使用额外后缀 `-rsnh`。最接近的是 [b2b5c384h6nbttflrs](../python/katago/train/modelconfigs.py#L1967)，同样在前面放两个卷积 NBT2，之后全部使用 Transformer NBT2。后者有 5 个 TF 外层块、内部宽 192、6 头、FFN 512。另一个近亲是 [b4b4c384h6nbttflrs](../python/katago/train/modelconfigs.py#L1976)。加上 FSON + SiLU 后，两个上游配置本地实例化分别有 8,277,653 和 10,197,653 个可训练参数，明显超过约 3M 的目标。
 
 三种模型可以共用同一个输入层和输出头。NBT 指外部的嵌套瓶颈结构，内部可以放卷积或 Transformer。以下 C、T 都指**外层块**，全程保留 19×19 分辨率。
 
@@ -148,12 +150,13 @@ conv5 为新增归因对照，只验证了实例化和参数量，未做导出�
 
 **减少 40% 注意力层不表示耗时减少 40%。** 只计主干卷积、线性投影和稠密注意力矩阵乘法，令 N=361。每个 C 每点约 655,360 次乘加，每个 T 每点约 491,520 + 4×N×128 = 676,352 次。mix256 合计比 tf5 少约 1.2%。该估算不含 softmax、激活、归一化、访存或 kernel 开销。实际快慢取决于后端和合批。更好的局部棋形学习也是待验证假设。
 
-[配置表](../python/katago/train/modelconfigs.py) 中明确混合卷积与 Transformer 的四个基础配置如下，后缀变体不重复统计。
+[配置表](../python/katago/train/modelconfigs.py) 中明确混合卷积与 Transformer 的五个基础配置如下，后缀变体不重复统计。
 
 | 已有配置 | 卷积部分 | Transformer 部分 |
 |---|---|---|
 | `b2b10c96h3tfrs` | 2 个普通残差块 | 10 层，宽 96，3 头 |
 | `b2b13c192h6tfrs` | 2 个普通残差块 | 13 层，宽 192，6 头 |
+| `b2b3c256h4nbttflrs`（本分支） | 2 个 NBT2 | 3 个 NBT2，每块 2 层 |
 | `b2b5c384h6nbttflrs` | 2 个 NBT2 | 5 个 NBT2，每块 2 层 |
 | `b4b4c384h6nbttflrs` | 4 个 NBT2 | 4 个 NBT2，每块 2 层 |
 
