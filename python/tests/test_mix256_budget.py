@@ -37,7 +37,7 @@ else
     mv "${files[0]}" ../models/
 fi
 """)
-                stub("shuffle.sh", "true")
+                stub("shuffle.sh", 'echo "$@" > ../shuffle_args')
                 stub("train.sh", """
 echo "$@" > ../args
 for ((i=1;i<=COUNT;i++)); do
@@ -55,9 +55,11 @@ done
                 result = subprocess.run(["bash", ROOT/"mix256/cycle.sh"], env=env,
                                         capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+                self.assertIn("-approx-rows-per-out-file 70000", (base/"shuffle_args").read_text())
                 args = (base/"args").read_text()
                 for arg in ("-samples-per-epoch 100000", "-max-train-bucket-size 500000",
                             "-max-train-bucket-per-new-data 8", "-swa-period-samples 80000",
+                            "-swa-scale 8", "-allow-partial-final-epoch",
                             "-epochs-per-export 4", "-no-repeat-files"):
                     self.assertIn(arg, args)
                 self.assertNotIn("-max-epochs-this-instance", args)

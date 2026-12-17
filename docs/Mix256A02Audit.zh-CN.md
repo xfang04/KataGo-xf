@@ -8,7 +8,9 @@
 
 基准为 [同步脚本](../python/selfplay/synchronous_loop.sh)、[Shuffle](../python/selfplay/shuffle.sh) 和 [训练器默认值](../python/train.py)。第 1 轮仅产数。第 6 轮启动后才部署新版，第 7 轮起读取 [共享预算](../python/selfplay/mix256/train_budget.sh)。表中“自选”表示具体值由助手选定，未得到本机棋力对照验证。
 
-| 参数 | 官方同步示例 | A02 前 6 轮 | 第 7 轮起 | 来源和影响 |
+第 7 轮起的动态预算初版为 `fa8576c5`。下表末列补充了后续决定，实际切换轮次以训练机日志为准。参见 [早期门测对照和同步清单](Mix256A02.zh-CN.md)。
+
+| 参数 | 官方同步示例 | A02 前 6 轮 | 动态预算初版 | 来源和后续决定 |
 |---|---|---|---|---|
 | samples-per-epoch | 100000 | 24576 | 100000 | 自选小 epoch 以便初期频繁导出，已恢复 |
 | max-train-bucket-per-new-data | 8 | 4 | 8 | 自选保守复用率以降低过拟合风险，已恢复 |
@@ -16,9 +18,9 @@
 | initial-train-bucket-level | 无状态时一个 epoch | 98304 | 不传，读 checkpoint | 自选首训即凑满 4 个 epoch，已取消，不补发历史截断额度 |
 | max-epochs-this-instance | 不限 | 4 | 不限 | 自选每轮至多一个候选，已取消 |
 | swa-period-samples | 80000 | 12288 | 80000 | 自选加快早期平均权重更新，已恢复间隔 |
-| swa-scale | 8 | 2 | 2 | 自选让早期权重跟进更快。每次更新新权重占比从 1/8 变为 1/2，平滑较弱，直接影响导出的 SWA |
-| approx-rows-per-out-file | 70000 | 8192 | 8192 | 自选配合原 24576 小 epoch，减少整文件取整波动，增加文件数量与 I/O |
-| allow-partial-final-epoch | 关 | 开 | 开 | 自选用掉尾部文件。即使实际只训练很少，仍推进一个 LR 格、扣一个目标 epoch 额度，可能提前导出 |
+| swa-scale | 8 | 2 | 2 | **恢复 8**。已有 SWA 每次吸收当前权重的比例从 1/2 降到 1/8 |
+| approx-rows-per-out-file | 70000 | 8192 | 8192 | **恢复 70000**。原值配合小 epoch，改回后文件更少，整文件取整波动增大 |
+| allow-partial-final-epoch | 关 | 开 | 开 | **保留开启**。尾段仍推进一个 LR 格、扣一个目标 epoch 额度，实际进度看样本增量 |
 | sub-epochs | 默认 1 | 显式 1 | 显式 1 | 配合尾部处理，行为相同 |
 | use-bf16 | 不启用 AMP | 开 | 开 | 自选利用 5070 Ti 混合精度，浮点精度改变 |
 | use-aurora | 默认 SGD | 开 | 开 | 用户指定 Aurora，矩阵以外参数走辅助 Adam |
@@ -64,6 +66,6 @@
 - 用户指定 CUDA、Mix256-RSNH、至少四头和原生自产。官方脚本要求传模型名，没有统一默认网络。[注册项](../python/katago/train/modelconfigs.py) 复用 b4c256h4nbttflrs 的宽度、4 头和 RoPE，把 4 个 Transformer 块改为 2 个卷积 NBT2 加 3 个 Transformer NBT2。组合名为 `b2b3c256h4nbttflrs-fson-silu-rsnh`。复用官方固定缩放单 BN、SiLU、输出头前空间 RMSNorm 后缀。没有向训练加入外部棋谱、教师或旧模型。
 - 四档各 37 个 Python 和 Shell 文件逐字节对照，34 个相同。差异仅为模型注册、自定义 cycle.sh、选择单个候选的导出脚本。train.py、shuffle.py、train.sh、shuffle.sh、优化器代码一致。引擎报告 CUDA v1.18.2、修订 b4fd5529，该提交的 cpp 目录与基准相同，未重新构建验证二进制。
 - [外层循环](../python/selfplay/mix256/launch.sh) 使用独立目录、tmux、互斥锁、STOP、4 份 dated 和 snapshot.path，按轮切换快照，避免重启和并发写入。起步行数不足继续产数。未完成导出、上轮评估未归档、异常数值、断点或门测校验失败、剩余空间不超过 20 GiB 等情况可能阻止续跑。这些自选检查会影响可用性。
-- 官方下一轮开头门测。A02 在轮首处理遗留候选，导出后立即门测，便于本轮结算。新预算可能跨两个导出边界，按时间顺序逐个导出门测，避免最新候选先通过导致较早候选自动拒绝。无候选跳过门测。CSV 单行仅展示最后一次，逐场见 gates.json 和引擎日志。多候选轮的附加跨代计划只依据最后一场触发。
+- 官方下一轮开头门测。A02 在轮首处理遗留候选，导出后立即门测。动态预算满额可训练 5 个 epoch，可能跨两个导出边界，按时间顺序逐个导出门测。无候选跳过门测。CSV 单行仅展示最后一次，逐场见 gates.json 和引擎日志。初版全局 Elo 漏掉第一场，可能中断收尾。本次仓库修订按两场分别记分和检查跨代计划，需同步训练机评分器。
 - 环境使用 WSL CUDA 库、独立依赖、OMP_NUM_THREADS 默认 4、OPENBLAS_NUM_THREADS=1，清除 KATAGO_PERF_CONFIG，目的为减少 CPU 争用、避免旧测速覆盖。收尾评估禁用 GPU。约 5 秒采样整卡使用率，网页 8766 只读。首个及门测记录数达到 5 的倍数时备份 checkpoint，另有引擎自己的存档。
 - 用户要求补充 Elo。自选保留链式分并另算 BT，random 归零，计入拒绝候选，全胜全败加半分平滑，区间用近似标准误。按 PASS 数 5/10/20 计划跨 2/5/10 代打 64/64/100 局。从第 20 个有训练增量的轮次起每 5 轮计划 48 局官方锚点探测。只写计划，未自动启动外部对局。选拔仍只看 55% 门测。详见 [评价说明](Mix256A02.zh-CN.md)。

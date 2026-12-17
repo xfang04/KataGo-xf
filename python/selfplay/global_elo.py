@@ -45,15 +45,20 @@ def fit(gates, extra):
             for p in sorted(players)}
 
 
-def plan(gates, rounds, pool, previous, ratings, new_gate=True):
-    passed = [r["candidate"] for r in gates if r["won"]]
+def plan(gates, rounds, pool, previous, ratings, new_gates=1):
+    passed = []
+    for i, gate in enumerate(gates):
+        if not gate["won"]:
+            continue
+        passed.append(gate["candidate"])
+        if i < len(gates) - new_gates:
+            continue
+        for period, lag, games in [(5, 2, 64), (10, 5, 64), (20, 10, 100)]:
+            if len(passed) % period == 0:
+                yield dict(candidate=passed[-1], baseline=passed[-lag-1], total=games)
     if not passed:
         return
     current = passed[-1]
-    if new_gate and gates[-1]["won"]:
-        for period, lag, games in [(5, 2, 64), (10, 5, 64), (20, 10, 100)]:
-            if len(passed) % period == 0:
-                yield dict(candidate=current, baseline=passed[-lag-1], total=games)
     if rounds < 20 or rounds % 5 or not pool:
         return
     # First probe at the bottom of kata1. Advance toward comparable opponents.
@@ -191,6 +196,30 @@ def update(base, out, args, scan_elo_records):
         refresh(base, out, args, scan_elo_records)
 
 
+def archived_gates(base, rows, gates):
+    # CSV stores only the final candidate. Earlier single-export runs have no gates.json.
+    names = []
+    candidates = []
+    for row in rows:
+        last = row["candidate"]
+        count = int(row.get("exports") or 0)
+        candidates = [last] if last else []
+        if count > 1:
+            path = base/"logs"/row["cycle"]/"gates.json"
+            candidates = [g["candidate"] for g in json.loads(path.read_text())]
+            if len(candidates) != count or candidates[-1] != last:
+                raise ValueError(f"Export count or last candidate disagrees with {path}")
+        elif count and not last:
+            raise ValueError(f"Missing candidate in cycle {row['cycle']}")
+        names.extend(candidates)
+    # An observer may see a new gate in the logs before its cycle is archived.
+    archived = set(names)
+    records = [g for g in gates if g["candidate"] in archived]
+    if len(archived) != len(names) or [g["candidate"] for g in records] != names:
+        raise ValueError("Gate logs and archived candidates disagree")
+    return records, len(candidates)
+
+
 def refresh(base, out, args, scan_elo_records):
     gates, _ = scan_elo_records(base/"gatekeepersgf")
     with (base/"cycles.csv").open() as f:
@@ -198,11 +227,7 @@ def refresh(base, out, args, scan_elo_records):
     rounds = sum(int(r["delta_samples"]) > 0 for r in rows)
     if not rows or rows[-1].get("delta_elo") is None:
         raise ValueError("Incomplete cycle row")
-    # Gate logs may already contain the following cycle during CSV archival.
-    archived = {r["candidate"] for r in rows if r["candidate"]}
-    gates = [g for g in gates if g["candidate"] in archived]
-    if len(gates) != len(archived):
-        raise ValueError("Gate logs and archived candidates disagree")
+    gates, new_gates = archived_gates(base, rows, gates)
     results = [json.loads(p.read_text()) for p in sorted(out.glob("*/result.json"))]
     pool = anchors(args.external)
     ratings = report(out, gates, results, rounds, pool)
@@ -210,7 +235,7 @@ def refresh(base, out, args, scan_elo_records):
         write(out/"planned.json", [])
         return
     probes = [r for r in results if "anchor" in r]
-    jobs = list(plan(gates, rounds, pool, probes, ratings, bool(rows[-1]["candidate"])))
+    jobs = list(plan(gates, rounds, pool, probes, ratings, new_gates))
     write(out/"planned.json", [job for job in jobs if not
           (out/(rows[-1]["cycle"] + "_" + job["baseline"])).exists()])
     for job in jobs:

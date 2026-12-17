@@ -36,7 +36,9 @@ if compgen -G "$D/torchmodels_toexport/*/model.ckpt" >/dev/null ||
   exit 1
 fi
 run_gate
+shuffle_rows=8192
 if [[ -f "$D/a02.json" ]]; then
+  shuffle_rows=70000
   basename "$PWD" | sed 's/^stage-//' > "$LOG/stage_index"
   find "$D/selfplay" -name '*.sgfs' -type f | sort > "$LOG/sgfs.before"
 fi
@@ -51,7 +53,7 @@ stage Shuffle
 if ! (
 time SKIP_VALIDATE=1 ./shuffle.sh "$D" "$D/shufflescratch" 8 \
   -min-rows 100000 -keep-target-rows 600000 -taper-window-scale 50000 \
-  -approx-rows-per-out-file 8192 | tee -a "$D/logs/outshuffle.txt" "$LOG/shuffle.log" ); then
+  -approx-rows-per-out-file "$shuffle_rows" | tee -a "$D/logs/outshuffle.txt" "$LOG/shuffle.log" ); then
   if grep -Eq '^Not enough rows, only [0-9]+ \(fewer than 100000\)' "$LOG/shuffle.log" && ! test -d "$D/train"; then
     stage cold
     exit 0

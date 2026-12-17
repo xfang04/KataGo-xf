@@ -1,9 +1,11 @@
+import json
 import math
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 
-from selfplay.global_elo import config, fit, plan, score_sgfs
+from selfplay.global_elo import archived_gates, config, fit, plan, refresh, score_sgfs
 
 
 def chain(n):
@@ -41,6 +43,54 @@ class RatingsTest(unittest.TestCase):
         self.assertEqual(list(plan(gates, 25, pool, prev, ratings)), [])
         prev[0]["score"] = 48
         self.assertEqual(next(plan(gates, 25, pool, prev, ratings))["baseline"], "next")
+
+    def test_two_candidates_in_last_cycle(self):
+        for first, second in [(True, False), (True, True), (False, True), (False, False)]:
+            with self.subTest(first=first, second=second), tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                out = base/"global_elo"
+                out.mkdir()
+                gates = chain(6)
+                for gate, won in zip(gates[4:], (first, second)):
+                    gate.update(won=won, score=60 if won else 40)
+                if not first:
+                    gates[-1]["baseline"] = "4"
+                for gate in gates:
+                    gate["candidate_elo"] = 100
+                log = base/"logs/c5"
+                log.mkdir(parents=True)
+                (log/"gates.json").write_text(json.dumps(gates[4:]))
+                (base/"cycles.csv").write_text(
+                    "cycle,candidate,exports,delta_samples,delta_elo\n" +
+                    "".join(f"c{i},{i},1,400000,100\n" for i in range(1, 5)) +
+                    "c5,6,2,500000,0\n")
+                # A subsequent, unarchived gate must not enter the ratings.
+                refresh(base, out, SimpleNamespace(external=base, play=False),
+                        lambda _: (gates + [dict(candidate="7")], {}))
+                data = json.loads((out/"ratings.json").read_text())
+                self.assertEqual(data["accepted"], "6" if second else "5" if first else "4")
+                self.assertEqual(data["passes"], 4 + first + second)
+                self.assertEqual(set(data["ratings"]), {"random", "1", "2", "3", "4", "5", "6"})
+                jobs = json.loads((out/"planned.json").read_text())
+                self.assertEqual([j["candidate"] for j in jobs], ["5"] if first else ["6"] if second else [])
+                self.assertEqual(list(plan(gates, 6, [], [], {}, new_gates=0)), [])
+
+    def test_multi_export_requires_complete_archive(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            log = base/"logs/c1"
+            log.mkdir(parents=True)
+            rows = [dict(cycle="c1", candidate="2", exports="2")]
+            gates = chain(2)
+            with self.assertRaises(FileNotFoundError):
+                archived_gates(base, rows, gates)
+            for details in (gates[:1], gates[::-1], [gates[1]]*2):
+                (log/"gates.json").write_text(json.dumps(details))
+                with self.assertRaises(ValueError):
+                    archived_gates(base, rows, gates)
+            (log/"gates.json").write_text(json.dumps(gates))
+            with self.assertRaises(ValueError):
+                archived_gates(base, rows, gates[1:])
 
     def test_match(self):
         cfg = config("numGameThreads = 128\nnumGamesPerGating = 200\nmaxVisits = 150", "a", "b", 48)
