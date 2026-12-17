@@ -136,7 +136,7 @@ python3 export_model_pytorch.py -export-random-initialized-model "$KIND" \
 ```bash
 T="$ROOT/python/selfplay/mix256"
 mkdir "$D/tools"
-cp "$T"/{record,train_events,loss_curves,data_stats}.py "$D/tools/"
+cp "$T"/{record,train_events,loss_curves,data_stats,selfplay_stats}.py "$D/tools/"
 cp "$T"/{env,launch,sample}.sh "$D/"
 cp "$T/cycle.sh" "$S/"
 bash -n "$S/cycle.sh"

@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 from train_events import scan_elo_records
+from selfplay_stats import save_cycles
 
 base = Path(os.environ["KATAGO_BASEDIR"])
 snapshot = Path((base/"snapshot.path").read_text().strip())
@@ -104,10 +105,6 @@ row.update(data_end=data_end,samples=step,delta_samples=step-old_step,epochs=epo
            baseline=current.get("baseline",""),candidate=current.get("candidate",""),score=current.get("score",""),gate_games=current.get("total",""),
            result=("PASS" if current["won"] else "FAIL") if current else "-",accepted=accepted,
            elo=round(elo[accepted],2),delta_elo=round(elo[accepted]-float(last.get("elo",0)),2))
-with summary.open("a") as output:
-    writer=csv.DictWriter(output,fieldnames=row.keys())
-    if not previous:
-        writer.writeheader()
-    writer.writerow(row)
+save_cycles(summary, previous + [row])
 print(json.dumps(row),flush=True)
 assert row["disk_free_gib"]>20
