@@ -12,7 +12,7 @@ from pathlib import Path
 
 BASE = Path(os.environ.get("KATAGO_BASEDIR", Path.home() / "katago-runs/mix256-rsnh-a01"))
 WEB = Path(__file__).resolve().parent
-PORT = 8765
+PORT = int(os.environ.get("KATAGO_DASHBOARD_PORT", "8765"))
 
 
 def tail(path, size=262144):
@@ -80,8 +80,19 @@ def snapshot():
     results = re.findall(r"Game \d+: (?:winner \w+ (\S+)|draw|noresult)",gate[-1]) if len(gate)==2 else []
     candidate = gate[-1].split()[0] if len(gate)==2 else ""
     points = results.count(candidate) + 0.5 * results.count("")
+    schedule = None
+    if (BASE/"a02.json").is_file():
+        stages_cfg = json.loads((BASE/"a02.json").read_text())["stages"]
+        stage = int(tail(folder/"stage_index") or "0")
+        schedule = dict(percent=stages_cfg[stage][1][-1])
+        if (BASE/"curriculum.json").is_file():
+            entry = json.loads((BASE/"curriculum.json").read_text())[-1]
+            schedule.update(next_percent=stages_cfg[entry["next_stage"]][1][-1],
+                            short=entry["sp"]["le50"], games=entry["sp"]["games"],
+                            rating=entry["rating"], accepted=entry["accepted"],
+                            probes=entry["probes"], hold=entry["hold"])
     live = running()
-    return dict(now=now, live=live, stop=(BASE/"STOP").exists(), phase=phase, stages=stages,
+    return dict(schedule=schedule, now=now, live=live, stop=(BASE/"STOP").exists(), phase=phase, stages=stages,
                 cycle=folder.name, source=source, games=games, candidate=candidate,
                 gateGames=len(results), points=points, epochs=log.count("Finished training subepoch!"),
                 lr=last(r"Param group normal lr (\S+)"), swa=log.count("Accumulating SWA"),

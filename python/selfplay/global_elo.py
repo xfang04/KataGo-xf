@@ -45,12 +45,12 @@ def fit(gates, extra):
             for p in sorted(players)}
 
 
-def plan(gates, rounds, pool, previous, ratings):
+def plan(gates, rounds, pool, previous, ratings, new_gate=True):
     passed = [r["candidate"] for r in gates if r["won"]]
     if not passed:
         return
     current = passed[-1]
-    if gates[-1]["won"]:
+    if new_gate and gates[-1]["won"]:
         for period, lag, games in [(5, 2, 64), (10, 5, 64), (20, 10, 100)]:
             if len(passed) % period == 0:
                 yield dict(candidate=current, baseline=passed[-lag-1], total=games)
@@ -206,11 +206,11 @@ def refresh(base, out, args, scan_elo_records):
     results = [json.loads(p.read_text()) for p in sorted(out.glob("*/result.json"))]
     pool = anchors(args.external)
     ratings = report(out, gates, results, rounds, pool)
-    if not gates or rows[-1]["candidate"] != gates[-1]["candidate"]:
+    if not gates or int(rows[-1]["delta_samples"]) <= 0:
         write(out/"planned.json", [])
         return
     probes = [r for r in results if "anchor" in r]
-    jobs = list(plan(gates, rounds, pool, probes, ratings))
+    jobs = list(plan(gates, rounds, pool, probes, ratings, bool(rows[-1]["candidate"])))
     write(out/"planned.json", [job for job in jobs if not
           (out/(rows[-1]["cycle"] + "_" + job["baseline"])).exists()])
     for job in jobs:

@@ -20,8 +20,8 @@ pre{white-space:pre-wrap;word-break:break-all;background:#112c35;color:#d2eee6;b
 </style>
 <header><nav><i class="logo"></i><b>弈研 · 训练监控</b><span id="status">连接中</span></nav><nav><small id="clock"></small><button id="pause">暂停刷新</button><button id="reload">立即刷新</button></nav></header>
 <main>
-<section class="hero"><div class="row"><small>Mix256-RSNH　/　19 × 19　/　Aurora · BF16</small><span class="pill" id="badge"></span></div>
-<h1 id="title">正在读取训练状态…</h1><div id="detail"></div><div class="steps" id="steps"></div></section>
+<section class="hero"><div class="row"><small id="runLabel">Mix256-RSNH　/　19 × 19　/　Aurora · BF16</small><span class="pill" id="badge"></span></div>
+<h1 id="title">正在读取训练状态…</h1><div id="detail"></div><div id="curriculum"></div><div class="steps" id="steps"></div></section>
 <div class="grid">
 <article><small>累计训练样本</small><strong id="samples">—</strong><small id="epoch"></small></article>
 <article><small>上轮产出 · 行/小时</small><strong id="rate">—</strong><small id="rows"></small></article>
@@ -93,6 +93,15 @@ function gateRate(points,games){
 function render(data){
  state=data
  const last=data.history.at(-1)??{samples:0,epochs:0,accepted:'random',elo:0,delta_elo:0},gate=data.history.filter(row=>row.gate_games).at(-1),phase=data.phase,latest=data.metrics.at(-1)
+ const c=data.schedule
+ if(c){
+  show('runLabel','Mix256-RSNH · A02　/　19 路目标 '+c.percent+'%　/　Aurora · BF16')
+  if(c.rating){
+   const reasons={samples:'样本量',window:'观察轮数',short_selfplay:'自对弈短局',short_gate:'门测短局',black_opening_pass:'首手 Pass',anchor_drop:'锚点下降',final:'已达末档'}
+   const hold=c.hold.map(key=>reasons[key]||key).join('、')
+   show('curriculum','最近归档 · 19 路短局 '+c.short+'/'+c.games+'　·　'+short(c.accepted)+' BT '+c.rating.bt+' ± '+c.rating.margin95+'　·　锚点评测 '+c.probes+' 次　·　归档后目标 '+c.next_percent+'%'+(hold?'（'+hold+'）':''))
+  }
+ }
  const liveGate=phase==='Gatekeeper',rate=gateRate(data.points,data.gateGames)
  const progress={Selfplay:'已完成 '+data.games+' / 500 局',Train:'已完成 '+data.epochs+' / 4 个 Epoch',Gatekeeper:rate+' · 已结算 '+data.gateGames+' / 200 局'}
  show('status',data.live?(data.stop?'轮末停止':'● 运行中'):'已停止');el('status').className=data.live?'ok':'bad'

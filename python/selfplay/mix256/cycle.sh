@@ -36,9 +36,17 @@ if compgen -G "$D/torchmodels_toexport/*/model.ckpt" >/dev/null ||
   exit 1
 fi
 run_gate
+if [[ -f "$D/a02.json" ]]; then
+  basename "$PWD" | sed 's/^stage-//' > "$LOG/stage_index"
+  find "$D/selfplay" -name '*.sgfs' -type f | sort > "$LOG/sgfs.before"
+fi
 stage Selfplay
 time ./bin/katago selfplay -config selfplay.cfg -max-games-total 500 \
   -output-dir "$D/selfplay" -models-dir "$D/models" | tee -a "$D/selfplay/stdout.txt"
+if [[ -f "$D/a02.json" ]]; then
+  find "$D/selfplay" -name '*.sgfs' -type f | sort | comm -13 "$LOG/sgfs.before" - > "$LOG/selfplay.sgf.path"
+  test "$(wc -l < "$LOG/selfplay.sgf.path")" -eq 1
+fi
 stage Shuffle
 if ! (
 time SKIP_VALIDATE=1 ./shuffle.sh "$D" "$D/shufflescratch" 8 \
@@ -60,6 +68,8 @@ time ./train.sh "$D" "$RUN" "$KIND" 128 main \
   -max-train-bucket-size 98304 -stop-when-train-bucket-limited \
   -quit-if-no-data -no-repeat-files -sub-epochs 1 -allow-partial-final-epoch
 stage Export
-time ./export_model_for_selfplay.sh xf-mix256-a01 "$D" 1 | tee -a "$D/logs/outexport.txt"
+prefix=xf-mix256-a01
+if [[ -f "$D/a02.json" ]]; then prefix=xf-mix256-a02; fi
+time ./export_model_for_selfplay.sh "$prefix" "$D" 1 | tee -a "$D/logs/outexport.txt"
 run_gate
 date '+%Y-%m-%d %H:%M:%S%z'
