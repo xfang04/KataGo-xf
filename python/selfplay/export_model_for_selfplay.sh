@@ -42,6 +42,9 @@ function exportStuff() {
     # Sort by timestamp so that we process in order of oldest to newest if there are multiple
     $PYTHON -W ignore "$(dirname "$0")/list_by_mtime.py" "$BASEDIR/$FROMDIR" | while read -r FILEPATH
     do
+        if [[ -n "${KATAGO_EXPORT_ONLY:-}" && "$FILEPATH" != "$KATAGO_EXPORT_ONLY" ]]; then
+            continue
+        fi
         #Make sure to skip tmp directories that are transiently there by the training,
         #they are probably in the process of being written
         if [ -z "$FILEPATH" ]

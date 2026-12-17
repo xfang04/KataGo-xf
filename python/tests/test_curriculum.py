@@ -35,6 +35,15 @@ class Schedule(unittest.TestCase):
         history[0]['stage']=1
         self.assertEqual(decide(0,history,[])[0],0)
 
+    def test_two_exports_after_one_round_without_gate(self):
+        history = self.history()
+        history[1]["gate"] = None
+        gate = history[-1]["gate"]
+        history[-1]["gates"] = [dict(gate), gate]
+        self.assertEqual(decide(0, history, [])[0], 1)
+        history[-1]["gates"][0]["le50"] = 21
+        self.assertIn("short_gate", decide(0, history, [])[1])
+
     def test_anchor(self):
         history=self.history()
         probes=[dict(score=i,total=48,baseline="anchor") for i in (32,20)]

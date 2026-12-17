@@ -46,7 +46,7 @@ def prepare(old, base, external):
     ignore = shutil.ignore_patterns("__pycache__", "*.pyc", ".lock")
     for folder in ("deps","elo-deps"):
         shutil.copytree(old/folder,base/folder,ignore=ignore)
-    for name in ("sample.sh","launch.sh","env.sh"):
+    for name in ("sample.sh","launch.sh","env.sh","train_budget.sh"):
         shutil.copy2(TOOLS/name,base/name)
     for name in ("record","selfplay_stats","train_events","loss_curves","data_stats"):
         shutil.copy2(TOOLS/(name+".py"),base/"tools")
@@ -73,9 +73,10 @@ export OPENBLAS_NUM_THREADS=1
         for name in ("katago","muon","bin"):
             shutil.copytree(src/name,snap/name,ignore=ignore)
         for name in ("train.py","shuffle.py","export_model_pytorch.py","train.sh","shuffle.sh",
-                     "export_model_for_selfplay.sh","list_by_mtime.py","clean_checkpoint.py","cleanup_old_dirs.py","engine.txt","revision.txt","gatekeeper.cfg"):
+                     "list_by_mtime.py","clean_checkpoint.py","cleanup_old_dirs.py","engine.txt","revision.txt","gatekeeper.cfg"):
             shutil.copy2(src/name,snap/name)
         (snap/"selfplay.cfg").write_text(configure(template,weights))
+        shutil.copy2(TOOLS.parent/"export_model_for_selfplay.sh",snap)
         shutil.copy2(TOOLS/"cycle.sh",snap)
     (base/"snapshot.path").write_text(str(base/"scripts/dated/stage-0")+"\n")
     (base/"a02.json").write_text(json.dumps(dict(stages=STAGES,anchor_count=len(pool)),indent=2)+"\n")

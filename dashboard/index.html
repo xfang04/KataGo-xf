@@ -103,7 +103,7 @@ function render(data){
   }
  }
  const liveGate=phase==='Gatekeeper',rate=gateRate(data.points,data.gateGames)
- const progress={Selfplay:'已完成 '+data.games+' / 500 局',Train:'已完成 '+data.epochs+' / 4 个 Epoch',Gatekeeper:rate+' · 已结算 '+data.gateGames+' / 200 局'}
+ const progress={Selfplay:'已完成 '+data.games+' / 500 局',Train:'本轮已完成 '+data.epochs+' 个 Epoch',Gatekeeper:rate+' · 已结算 '+data.gateGames+' / 200 局'}
  show('status',data.live?(data.stop?'轮末停止':'● 运行中'):'已停止');el('status').className=data.live?'ok':'bad'
  show('clock',time(data.now)+' 更新');show('badge','第 '+(data.count+(last?.cycle===data.cycle?0:1))+' 轮')
  show('title',(phase==='exit-0'?'本轮已完成':names[phase]||phase)+'　'+(progress[phase]||''))

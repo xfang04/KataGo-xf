@@ -58,18 +58,31 @@ time SKIP_VALIDATE=1 ./shuffle.sh "$D" "$D/shufflescratch" 8 \
   fi
   exit 1
 fi
+if [[ -f "$D/a02.json" ]]; then
+  cp "$D/train_budget.sh" "$LOG/train_budget.sh"
+  source "$LOG/train_budget.sh"
+else
+  # Preserve the original A01 schedule.
+  train_budget=(-samples-per-epoch 24576 -epochs-per-export 4 -max-epochs-this-instance 4
+    -swa-period-samples 12288 -swa-scale 2 -initial-train-bucket-level 98304
+    -max-train-bucket-per-new-data 4 -max-train-bucket-size 98304)
+fi
 stage Train
 time ./train.sh "$D" "$RUN" "$KIND" 128 main \
   -use-bf16 -use-aurora -wd-floor-frac 0.05 \
   -lr-cycle-low 2 -lr-cycle-high 8 -lr-cycle-up-epochs 2 -lr-cycle-down-epochs 2 \
-  -samples-per-epoch 24576 -epochs-per-export 4 -max-epochs-this-instance 4 \
-  -swa-period-samples 12288 -swa-scale 2 \
-  -initial-train-bucket-level 98304 -max-train-bucket-per-new-data 4 \
-  -max-train-bucket-size 98304 -stop-when-train-bucket-limited \
+  "${train_budget[@]}" -stop-when-train-bucket-limited \
   -quit-if-no-data -no-repeat-files -sub-epochs 1 -allow-partial-final-epoch
-stage Export
 prefix=xf-mix256-a01
 if [[ -f "$D/a02.json" ]]; then prefix=xf-mix256-a02; fi
-time ./export_model_for_selfplay.sh "$prefix" "$D" 1 | tee -a "$D/logs/outexport.txt"
-run_gate
+# Up to five epochs can cross two export boundaries. Gate oldest first.
+mkdir -p "$D/torchmodels_toexport"
+pending=$(python3 ./list_by_mtime.py "$D/torchmodels_toexport")
+while IFS= read -r path; do
+  [[ -n "$path" && -f "$path/model.ckpt" && "$path" != *.tmp ]] || continue
+  stage Export
+  time KATAGO_EXPORT_ONLY="$path" ./export_model_for_selfplay.sh "$prefix" "$D" 1 | tee -a "$D/logs/outexport.txt"
+  test -f "$D/modelstobetested/${path##*/}/model.bin.gz"
+  run_gate
+done <<< "$pending"
 date '+%Y-%m-%d %H:%M:%S%z'

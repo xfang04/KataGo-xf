@@ -75,15 +75,18 @@ if not cold:
     assert "epoch0: 4.5000, epoch1: 8.0000, epoch2: 4.5000, epoch3: 2.0000" in text
     assert "Optimizer: Aurora" in text and "Training in BF16 AMP" in text
     assert not re.search(r"GNORM WATCHER|(?:loss|gnorm)\w* = (?:nan|inf)|dropping old optimizer",text,re.I)
-    assert step >= old_step and (step>old_step or int(last.get("delta_samples",0))>0)
+    assert step > old_step or (step == old_step and "Exceeding train bucket" in text)
+    row.update(bucket_remaining=state["train_bucket_level"], epoch_in_cycle=epochs % 4)
     assert exports == epochs//4-int(last.get("epochs",0))//4
     if exports:
         assert "Writing SWA model" in text and "Required candidate win prop: 0.55" in text
         # Export can occur before the final epoch of this cycle.
         paths = re.findall(r"^SAVING MODEL FOR EXPORT TO: (\S+)", text, re.M)
         assert len(paths) == exports
+        tested = records[-exports:]
+        assert [r["candidate"] for r in tested] == [Path(path).name for path in paths]
+        (log/"gates.json").write_text(json.dumps(tested, indent=2)+"\n")
         exported = Path(paths[-1]).name
-        assert records and records[-1]["candidate"] == exported
         suffix = re.search(r"-s(\d+)-d(\d+)$", exported)
         assert suffix and old_step < int(suffix[1]) <= step and int(suffix[2]) == data_end
     env = dict(os.environ,MPLCONFIGDIR=str(base/"plot_cache"))

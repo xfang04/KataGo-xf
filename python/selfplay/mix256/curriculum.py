@@ -44,7 +44,7 @@ def decide(stage, history, probes):
     if history[-1]["samples"] < STAGES[stage+1][0]:
         reasons.append("samples")
     recent = [h for h in history if h["stage"] == stage]
-    gates = [h["gate"] for h in recent if h["gate"]]
+    gates = [g for h in recent for g in h.get("gates", [h["gate"]]) if g]
     if len(recent) < 3 or len(gates) < 3:
         reasons.append("window")
     if any(h["sp"]["le50"] * 20 >= h["sp"]["games"] for h in recent[-3:]):
@@ -75,18 +75,26 @@ def update(base):
     if len(history) != len(rows)-1:
         raise ValueError("Incomplete stage history")
     sp = metrics([Path((log/"selfplay.sgf.path").read_text().strip())], int(row["games"]))
-    gate = None
-    if row["candidate"]:
-        gate = metrics((base/"gatekeepersgf"/row["candidate"]).glob("*.sgfs"),
-                       int(row["gate_games"]), row["candidate"])
-        if gate["all"]["points"] != float(row["score"]):
+    details = log/"gates.json"
+    tests = json.loads(details.read_text()) if details.exists() else []
+    if not tests and row["candidate"]:
+        tests = [dict(candidate=row["candidate"], total=row["gate_games"], score=row["score"])]
+    gates = []
+    for test in tests:
+        candidate = test["candidate"]
+        gate = metrics((base/"gatekeepersgf"/candidate).glob("*.sgfs"), int(test["total"]), candidate)
+        if gate["all"]["points"] != float(test["score"]):
             raise ValueError("SGF and log disagree")
+        gates.append(gate)
+    gate = gates[-1] if gates else None
     ratings = json.loads((base/"global_elo/ratings.json").read_text())
     if ratings["accepted"] != row["accepted"]:
         raise ValueError("Stale ratings")
     entry = dict(cycle=row["cycle"], stage=stage, samples=int(row["samples"]), sp=sp,
                  gate=gate, accepted=row["accepted"], rating=ratings["ratings"][row["accepted"]],
                  probes=len(ratings["probes"]))
+    if len(gates) > 1:
+        entry["gates"] = gates
     history.append(entry)
     target, reasons = decide(stage, history, ratings["probes"])
     entry.update(next_stage=target, hold=reasons)
