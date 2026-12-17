@@ -6,6 +6,12 @@ import os
 import re
 import shutil
 import time
+from urllib.parse import parse_qs
+
+if __package__:
+    from .replay import sample
+else:
+    from replay import sample
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -111,6 +117,11 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == "/status":
                 body = json.dumps(snapshot(), allow_nan=False).encode()
+                mime = "application/json"
+            elif path == "/selfplay-game":
+                query = parse_qs(self.path.partition("?")[2])
+                game = sample(BASE, query.get("size") != ["all"], query.get("prev", [""])[0])
+                body = json.dumps(game).encode()
                 mime = "application/json"
             elif path in files:
                 file, mime = files[path]

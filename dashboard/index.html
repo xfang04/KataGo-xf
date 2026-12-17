@@ -17,8 +17,15 @@ h1{font-size:26px;margin:4px 0 12px}h2{font-size:16px;margin:0}strong{display:bl
 canvas{width:100%;height:166px;display:block;margin-top:10px}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:right;margin-top:12px}td,th{padding:10px;border-bottom:1px solid #edf1f2}th{font-size:12px;background:#f6f8f9;color:#59717c}td:first-child,th:first-child{text-align:left}tbody tr:hover{background:#f2fbf8}
 pre{white-space:pre-wrap;word-break:break-all;background:#112c35;color:#d2eee6;border-radius:9px;padding:15px;overflow:auto;max-height:330px;font:13px/1.7 monospace;margin-bottom:0}
 @media(max-width:850px){.grid{grid-template-columns:1fr 1fr}.charts{grid-template-columns:1fr}article,section,.hero{padding:14px}strong{font-size:22px}.steps{font-size:12px}header{gap:8px}h1{font-size:21px}}
+dialog{color:inherit;border:0;padding:18px;border-radius:16px;width:min(96vw,610px,calc(100dvh - 190px));min-width:min(340px,96vw);max-height:96dvh;overflow:auto}
+dialog::backdrop{background:#08222dcc}button.primary{background:#087865;color:white;border-color:#087865}button:disabled{opacity:.48;cursor:default}
+#review .tools{margin:10px 0;gap:5px}#goban{height:auto;aspect-ratio:1;border-radius:6px;margin:9px 0}
+#seek{width:100%;accent-color:#087865;margin:9px 0;cursor:pointer}
+#controls{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:6px}
+#review button,#review select{padding:6px 8px;font-size:13px}#controls button{padding:8px 1px}
+#gameInfo,#sourceGame{display:block;font-size:12px}#gameResult{color:#007e67}
 </style>
-<header><nav><i class="logo"></i><b>弈研 · 训练监控</b><span id="status">连接中</span></nav><nav><small id="clock"></small><button id="pause">暂停刷新</button><button id="reload">立即刷新</button></nav></header>
+<header><nav><i class="logo"></i><b>弈研 · 训练监控</b><span id="status">连接中</span></nav><nav><small id="clock"></small><button class="primary" id="openReview">随机看长局</button><button id="pause">暂停刷新</button><button id="reload">立即刷新</button></nav></header>
 <main>
 <section class="hero"><div class="row"><small id="runLabel">Mix256-RSNH　/　19 × 19　/　Aurora · BF16</small><span class="pill" id="badge"></span></div>
 <h1 id="title">正在读取训练状态…</h1><div id="detail"></div><div id="curriculum"></div><div class="steps" id="steps"></div></section>
@@ -37,6 +44,18 @@ pre{white-space:pre-wrap;word-break:break-all;background:#112c35;color:#d2eee6;b
 <section><div class="row"><h2>运行日志</h2><nav><a href="/loss.png" target="_blank">损失全图</a><a href="/elo.png" target="_blank">Elo 全图</a><button id="copy">复制日志</button></nav></div><pre id="log"></pre></section>
 <small>本机只读 · 每 5 秒刷新 · 暂停刷新不会暂停训练 · 空闲时显示最近一次采样</small>
 </main>
+<dialog id="review" aria-labelledby="reviewTitle">
+ <div class="row"><h2 id="reviewTitle">自对弈 · 随机长局</h2><button id="dismiss" aria-label="关闭回放">关闭 ✕</button></div>
+ <div class="row tools"><select id="boardSize" aria-label="棋盘大小"><option value="19">只看 19 路</option><option value="all">全部棋盘</option></select><button id="another">换一局 ↻</button><button id="download">下载 SGF</button></div>
+ <small id="gameInfo" role="status"></small>
+ <div id="player" hidden>
+  <canvas width="1120" height="1120" id="goban" aria-label="自对弈棋局"></canvas>
+  <div class="row"><b id="move"></b><span id="gameResult"></span></div>
+  <input id="seek" type="range" min="0" value="0" aria-label="跳转手数">
+  <nav id="controls"><button id="first">开局</button><button id="prev">上一手</button><button id="play" class="primary">播放</button><button id="next">下一手</button><button id="last">终局</button></nav>
+  <small id="sourceGame"></small>
+ </div>
+</dialog>
 <script>
 const el=id=>document.getElementById(id), show=(id,val)=>el(id).textContent=val
 const num=val=>Number(val).toLocaleString('en-US'), time=stamp=>new Date(stamp*1000).toTimeString().slice(0,8)
@@ -133,4 +152,98 @@ el('pause').onclick=()=>{paused=!paused;show('pause',paused?'恢复刷新':'暂�
 el('reload').onclick=update;el('metric').onchange=curves;el('filter').onchange=table
 el('copy').onclick=async()=>{try{await navigator.clipboard.writeText(el('log').textContent);show('copy','已复制')}catch{show('copy','请手动复制')}setTimeout(()=>show('copy','复制日志'),2000)}
 window.onresize=curves;update();setInterval(()=>{if(!paused&&!document.hidden)update()},5000)
+const review=el('review')
+let game,step=0,timer
+function drawPosition(index){
+ if(!game)return
+ step=Math.max(0,Math.min(index,game.moves.length))
+ const size=game.size,board=game.frames[step],ctx=el('goban').getContext('2d')
+ const unit=1120/(size+1.6),p=i=>(i+1.3)*unit,abc='ABCDEFGHJKLMNOPQRST'
+ const circle=(x,y,r,fill)=>{ctx.beginPath();ctx.arc(p(x),p(y),unit*r,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill()}
+ ctx.fillStyle='#e9ba77';ctx.fillRect(0,0,1120,1120)
+ ctx.strokeStyle='#6d4522';ctx.lineWidth=2;ctx.font='30px system-ui';ctx.textAlign='center';ctx.textBaseline='middle'
+ for(let i=0;i<size;i++){
+  ctx.beginPath();ctx.moveTo(p(i),p(0));ctx.lineTo(p(i),p(size-1));ctx.moveTo(p(0),p(i));ctx.lineTo(p(size-1),p(i));ctx.stroke()
+  ctx.fillStyle='#694523'
+  for(const edge of [p(0)*.38,1120-p(0)*.38]){
+   ctx.fillText(abc[i],p(i),edge);ctx.fillText(size-i,edge,p(i))
+  }
+ }
+ if(size%2){
+  const inset=size>=13?3:2,mid=(size-1)/2
+  for(const x of [inset,mid,size-1-inset])for(const y of [inset,mid,size-1-inset])
+   if(size===19||(x===mid)===(y===mid))circle(x,y,.079,'#563617')
+ }
+ for(let i=0;i<board.length;i++){
+  if(board[i]==='.')continue
+  const x=i%size,y=Math.floor(i/size),black=board[i]==='B'
+  let g=ctx.createRadialGradient(p(x)-unit*.17,p(y)-unit*.2,0,p(x),p(y),unit*.48)
+  g.addColorStop(0,black?'#485057':'#fff');g.addColorStop(1,black?'#080e14':'#d3d7d9')
+  circle(x+.025,y+.05,.48,'#39260d55');circle(x,y,.479,g)
+ }
+ let label='开局'
+ if(step){
+  const [color,loc]=game.moves[step-1]
+  label=color==='B'?'黑 ':'白 '
+  if(loc&&loc!=='tt'){
+   const x=loc.charCodeAt(0)-97,y=loc.charCodeAt(1)-97
+   label+=abc[x]+(size-y);circle(x,y,.14,'#e14533')
+  }else label+='Pass'
+ }
+ show('move',step+' / '+game.moves.length+' 手 · '+label)
+ el('seek').value=step
+ el('first').disabled=el('prev').disabled=step===0
+ el('next').disabled=el('last').disabled=step===game.moves.length
+ if(step===game.moves.length)stopReplay()
+}
+function stopReplay(){clearInterval(timer);timer=null;show('play','播放')}
+function jump(index){stopReplay();drawPosition(index)}
+async function randomGame(){
+ stopReplay()
+ const previous=game?.uid||''
+ game=null
+ el('player').hidden=true
+ el('another').disabled=el('boardSize').disabled=el('download').disabled=true
+ show('gameInfo','正在读取本轮完整棋谱…')
+ try{
+  const res=await fetch('/selfplay-game?size='+el('boardSize').value+'&prev='+previous)
+  if(!res.ok)throw Error()
+  const data=await res.json()
+  if(!data.pool){show('gameInfo','本轮暂时没有符合条件的已完赛对局（至少 100 手）。稍后重试或选择全部棋盘。');return}
+  game=data
+  const t=game.tags
+  show('gameInfo',game.cycle+' · '+short(t.PB)+' · '+game.size+' 路 · 贴 '+t.KM+' · '+(t.RU.includes('TERRITORY')?'数目法':'数子法'))
+  show('gameResult',t.RE.replace(/^B\+/,'黑胜 +').replace(/^W\+/,'白胜 +').replace(/^0$/,'和棋').replace('Void','无结果'))
+  show('sourceGame','本轮长局池 '+game.pool+' 局 · '+game.uid.slice(0,8)+' · ← → 逐手回放')
+  el('seek').max=game.moves.length
+  el('download').disabled=false
+  el('player').hidden=false
+  drawPosition(40)
+ }catch{show('gameInfo','棋谱读取失败，请点击换一局重试。')}
+ finally{el('another').disabled=el('boardSize').disabled=false}
+}
+el('openReview').onclick=()=>{review.showModal();randomGame()}
+el('dismiss').onclick=()=>review.close()
+review.onclose=stopReplay
+el('another').onclick=el('boardSize').onchange=randomGame
+el('seek').oninput=e=>jump(+e.target.value)
+el('first').onclick=()=>jump(0)
+el('last').onclick=()=>jump(game.moves.length)
+el('prev').onclick=()=>jump(step-1)
+el('next').onclick=()=>jump(step+1)
+review.onkeydown=e=>{
+ if(e.target.matches('select,input')||!game)return
+ if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();jump(step+(e.key==='ArrowLeft'?-1:1))}
+}
+el('play').onclick=()=>{
+ if(timer)return stopReplay()
+ if(step===game.moves.length)drawPosition(0)
+ show('play','暂停')
+ timer=setInterval(()=>drawPosition(step+1),450)
+}
+el('download').onclick=()=>{
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([game.sgf+'\n'],{type:'application/x-go-sgf'}))
+ a.download=game.cycle+'-'+game.uid+'.sgf';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+}
 </script></html>
