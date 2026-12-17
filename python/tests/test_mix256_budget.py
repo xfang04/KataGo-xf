@@ -60,9 +60,12 @@ done
                 for arg in ("-samples-per-epoch 100000", "-max-train-bucket-size 500000",
                             "-max-train-bucket-per-new-data 8", "-swa-period-samples 80000",
                             "-swa-scale 8", "-allow-partial-final-epoch",
-                            "-epochs-per-export 2", "-lr-cycle-up-epochs 1",
-                            "-lr-cycle-down-epochs 1", "-no-repeat-files"):
+                            "-epochs-per-export 2", "-lr-scale-auto2 0.75", "-no-repeat-files",
+                            "-use-bf16", "-use-aurora", "-wd-floor-frac 0.05"):
                     self.assertIn(arg, args)
+                self.assertEqual([arg for arg in args.split() if arg.startswith("-lr-")],
+                                 ["-lr-scale-auto2"])
+                self.assertNotIn("-no-lr-warmup", args)
                 self.assertNotIn("-max-epochs-this-instance", args)
                 self.assertNotIn("-initial-train-bucket-level", args)
                 order = base/"order"

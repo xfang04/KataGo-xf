@@ -82,9 +82,20 @@ if not cold:
         previous_counter = min(previous_counter % old_period, period - 1)
     assert start == previous_counter
     data_end = json.loads(sorted((base/"shuffleddata").glob("*/train.json"))[-1].read_text())["range"][1]
-    schedule = {2: "epoch0: 8.0000, epoch1: 2.0000",
-                4: "epoch0: 4.5000, epoch1: 8.0000, epoch2: 4.5000, epoch3: 2.0000"}
-    assert f"cycle {period} epochs: {schedule[period]}" in text
+    # Check the archived budget for this cycle, even if the live scripts have changed.
+    budget = log/"train_budget.sh"
+    if budget.exists() and "-lr-scale-auto2" in budget.read_text():
+        # train.py logs sys.argv at startup. Auto2 has no cyclic LR banner.
+        assert period == 2 and "'-lr-scale-auto2', '0.75'" in text
+        assert "'-lr-scale-auto'" not in text and "'-no-lr-warmup'" not in text
+        assert "Using cyclic LR scale" not in text
+        row["lr_schedule"] = "auto2-0.75"
+    else:
+        # A01 and any A02 cycle already started with cyclic LR.
+        schedule = {2: "epoch0: 8.0000, epoch1: 2.0000",
+                    4: "epoch0: 4.5000, epoch1: 8.0000, epoch2: 4.5000, epoch3: 2.0000"}
+        assert f"cycle {period} epochs: {schedule[period]}" in text
+        row["lr_schedule"] = "cyclic"
     assert "Optimizer: Aurora" in text and "Training in BF16 AMP" in text
     assert not re.search(r"GNORM WATCHER|(?:loss|gnorm)\w* = (?:nan|inf)|dropping old optimizer",text,re.I)
     assert step > old_step or (step == old_step and "Exceeding train bucket" in text)

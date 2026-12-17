@@ -66,14 +66,13 @@ if [[ -f "$D/a02.json" ]]; then
 else
   # Preserve the original A01 schedule.
   train_budget=(-samples-per-epoch 24576 -epochs-per-export 4 -max-epochs-this-instance 4
-    -lr-cycle-up-epochs 2 -lr-cycle-down-epochs 2
+    -lr-cycle-low 2 -lr-cycle-high 8 -lr-cycle-up-epochs 2 -lr-cycle-down-epochs 2
     -swa-period-samples 12288 -swa-scale 2 -initial-train-bucket-level 98304
     -max-train-bucket-per-new-data 4 -max-train-bucket-size 98304)
 fi
 stage Train
 time ./train.sh "$D" "$RUN" "$KIND" 128 main \
   -use-bf16 -use-aurora -wd-floor-frac 0.05 \
-  -lr-cycle-low 2 -lr-cycle-high 8 \
   "${train_budget[@]}" -stop-when-train-bucket-limited \
   -quit-if-no-data -no-repeat-files -sub-epochs 1 -allow-partial-final-epoch
 prefix=xf-mix256-a01
