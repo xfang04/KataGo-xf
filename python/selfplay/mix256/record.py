@@ -68,16 +68,29 @@ if not cold:
     assert all(finite(ckpt[key]) for key in ["model","swa_model","optimizer","running_metrics"])
     state = ckpt["train_state"]
     assert state["optimizer_name"]=="Aurora" and ckpt["optimizer"] and ckpt["config"]["trunk_rmsnorm_spatial"]
-    assert state["epochs_per_export"]==4 and "dropping old optimizer state" not in text
+    period = state["epochs_per_export"]
+    assert period in (2, 4) and "dropping old optimizer state" not in text
     step = state["global_step_samples"]
-    epochs = state["export_cycle_counter"]
+    # train.py rebases its counter on a period change. Keep lifetime epochs separately.
+    counter = state["export_cycle_counter"]
+    completed = text.count("Finished training subepoch!")  # sub-epochs = 1
+    epochs = int(last.get("epochs", 0)) + completed
+    start = counter - completed
+    old_period = int(last.get("epochs_per_export") or 4)
+    previous_counter = int(last.get("export_counter") or last.get("epochs") or 0)
+    if old_period != period:
+        previous_counter = min(previous_counter % old_period, period - 1)
+    assert start == previous_counter
     data_end = json.loads(sorted((base/"shuffleddata").glob("*/train.json"))[-1].read_text())["range"][1]
-    assert "epoch0: 4.5000, epoch1: 8.0000, epoch2: 4.5000, epoch3: 2.0000" in text
+    schedule = {2: "epoch0: 8.0000, epoch1: 2.0000",
+                4: "epoch0: 4.5000, epoch1: 8.0000, epoch2: 4.5000, epoch3: 2.0000"}
+    assert f"cycle {period} epochs: {schedule[period]}" in text
     assert "Optimizer: Aurora" in text and "Training in BF16 AMP" in text
     assert not re.search(r"GNORM WATCHER|(?:loss|gnorm)\w* = (?:nan|inf)|dropping old optimizer",text,re.I)
     assert step > old_step or (step == old_step and "Exceeding train bucket" in text)
-    row.update(bucket_remaining=state["train_bucket_level"], epoch_in_cycle=epochs % 4)
-    assert exports == epochs//4-int(last.get("epochs",0))//4
+    row.update(bucket_remaining=state["train_bucket_level"], epoch_in_cycle=counter % period,
+               epochs_per_export=period, export_counter=counter)
+    assert exports == counter//period - start//period
     if exports:
         assert "Writing SWA model" in text and "Required candidate win prop: 0.55" in text
         # Export can occur before the final epoch of this cycle.

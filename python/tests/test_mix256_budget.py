@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]/"selfplay"
 
 class Budget(unittest.TestCase):
     def test_cycle(self):
-        for count in (0, 1, 2):
+        for count in (0, 1, 2, 3):
             with self.subTest(exports=count), tempfile.TemporaryDirectory() as tmp:
                 base = Path(tmp)
                 snap = base/"stage-0"
@@ -60,7 +60,8 @@ done
                 for arg in ("-samples-per-epoch 100000", "-max-train-bucket-size 500000",
                             "-max-train-bucket-per-new-data 8", "-swa-period-samples 80000",
                             "-swa-scale 8", "-allow-partial-final-epoch",
-                            "-epochs-per-export 4", "-no-repeat-files"):
+                            "-epochs-per-export 2", "-lr-cycle-up-epochs 1",
+                            "-lr-cycle-down-epochs 1", "-no-repeat-files"):
                     self.assertIn(arg, args)
                 self.assertNotIn("-max-epochs-this-instance", args)
                 self.assertNotIn("-initial-train-bucket-level", args)
